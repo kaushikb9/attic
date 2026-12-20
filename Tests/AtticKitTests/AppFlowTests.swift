@@ -145,6 +145,24 @@ struct Harness {
         #expect(h.model.marked.count == 3)
     }
 
+    @Test func aPhotoReadyToDeleteNamesTheOneKeptInstead() async throws {
+        let h = try await Harness()
+        let g = h.model.visibleGroups(.retakes)[0]
+        h.model.confirm(g)
+        #expect(Set(h.model.instead.keys) == Set(h.model.marked.map(\.id)))
+        #expect(h.model.instead.values.allSatisfy { $0.id == g.keeper })
+        h.model.undo()
+        #expect(h.model.instead.isEmpty)
+    }
+
+    @Test func aGroupLetGoWholeHasNothingKeptInstead() async throws {
+        let h = try await Harness()
+        let g = h.model.visibleGroups(.duplicates)[0]
+        for p in g.photos where h.model.keepSet(g).contains(p.id) { h.model.toggle(g, p.id) }
+        h.model.confirm(g)
+        #expect(h.model.marked.count == 2 && h.model.instead.isEmpty)
+    }
+
     @Test func theSummaryForAgentsHoldsCountsOnly() async throws {
         let h = try await Harness()
         let data = try Data(contentsOf: h.dir.appendingPathComponent("home/last-run.json"))
@@ -236,10 +254,10 @@ struct Harness {
 
     @Test func everyTextColourReadsOnEverySurfaceInBothLooks() {
         let on: [(String, Theme.Pair, [Theme.Pair])] = [
-            ("ink", Theme.inkHex, [Theme.bgHex, Theme.sideHex, Theme.cardHex, Theme.softHex]),
+            ("ink", Theme.inkHex, [Theme.bgHex, Theme.sideHex, Theme.pickHex, Theme.cardHex, Theme.softHex]),
             ("muted", Theme.mutedHex, [Theme.bgHex, Theme.sideHex, Theme.softHex]),
             ("keep", Theme.keepHex, [Theme.bgHex]),
-            ("accent", Theme.accentHex, [Theme.bgHex, Theme.sideHex]),
+            ("accent", Theme.accentHex, [Theme.bgHex, Theme.sideHex, Theme.pickHex]),
             ("delete", Theme.delHex, [Theme.bgHex]),
             ("on accent", Theme.onAccentHex, [Theme.accentHex]),
             ("on danger", Theme.bgHex, [Theme.delHex]),

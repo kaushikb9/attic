@@ -36,6 +36,8 @@ public final class AppModel {
     public var message: String?
     public private(set) var working: Set<String> = []
 
+    /// For each photo ready to delete, the one you're keeping instead.
+    public private(set) var instead: [String: Photo] = [:]
     private var keepEdits: [String: Set<String>] = [:]
     private var pickEdits: [String: Set<String>] = [:]
     /// Every action is one ⌘Z, which restores what was decided before it.
@@ -100,6 +102,7 @@ public final class AppModel {
     public func rebuild() {
         grouping = Grouping.build(library, state: state)
         events = Events.build(library.photos, groups: grouping, state: state)
+        instead = library.kept(insteadOf: Set(state.marked), keeping: Set(state.decisions.filter { $0.value.verdict == .keep }.keys))
         let live = Set((grouping.duplicates + grouping.retakes).map(\.id))
         keepEdits = keepEdits.filter { live.contains($0.key) }
     }

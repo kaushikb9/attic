@@ -120,6 +120,11 @@ public enum Ranking {
     }
 
     /// Signals where `a` clearly beats `b`, biggest weighted gap first.
+    /// What most counts against one photo next to another, or nil when nothing does.
+    public static func flaw(of p: Photo, nextTo kept: Photo) -> String? {
+        edges(signals([kept, p]), 0, 1).first?.flaw
+    }
+
     static func edges(_ sig: [Signal: [Double?]], _ a: Int, _ b: Int) -> [Signal] {
         Signal.allCases.compactMap { s -> (Double, Signal)? in
             guard let va = sig[s]![a], let vb = sig[s]![b], va - vb > 0.15 else { return nil }

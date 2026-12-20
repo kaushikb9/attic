@@ -88,6 +88,12 @@ let walks: [(String, (Walk) throws -> Void)] = [
         try w.expectCount("Retakes", 2); try w.expectCount("Ready to delete", 2)
         try w.reject("4 shots")
     }),
+    ("same-spot", { w in
+        // Four clicks where the first "Looks right" was answer four groups:
+        // nothing on the page may move out from under the pointer.
+        try w.expect("No retakes left to review.", within: 8)
+        try w.expectCount("Ready to delete", 11)
+    }),
     ("retakes-delete", { w in
         try w.sidebar("Retakes")
         try w.expect("4 groups left")
@@ -141,7 +147,8 @@ let walks: [(String, (Walk) throws -> Void)] = [
     }),
 ]
 
-let scripts = ["keyboard": "section:retakes,type:j,type:a,type: ,type:\r"]
+let scripts = ["keyboard": "section:retakes,type:j,type:a,type: ,type:\r",
+               "same-spot": "size:1280x800,section:retakes,click:1198/177/4/350"]
 let starts = ["welcome": "welcome"]
 var failed = 0
 for (name, body) in walks where only.isEmpty || only.contains(name) {

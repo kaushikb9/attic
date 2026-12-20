@@ -39,6 +39,23 @@ public struct Library: Sendable {
         }
         photos = kept
     }
+
+    /// For each photo being let go, the most alike one being kept. When a
+    /// photo has none of its own, it takes that of the let-go photo most like
+    /// it: a group's far ends are only linked through its middle.
+    public func kept(insteadOf going: Set<String>, keeping: Set<String>) -> [String: Photo] {
+        guard !going.isEmpty else { return [:] }
+        var best: [Int: (Int, Float)] = [:], links: [(Float, Int, Int)] = []
+        for (i, j, d) in pairs {
+            for (a, b) in [(i, j), (j, i)] where going.contains(photos[a].id) {
+                if keeping.contains(photos[b].id) { if d < best[a]?.1 ?? .infinity { best[a] = (b, d) } }
+                else if going.contains(photos[b].id) { links.append((d, a, b)) }
+            }
+        }
+        links.sort { $0.0 < $1.0 }
+        while let l = links.first(where: { best[$0.1] == nil && best[$0.2] != nil }) { best[l.1] = (best[l.2]!.0, l.0) }
+        return Dictionary(uniqueKeysWithValues: best.map { (photos[$0.key].id, photos[$0.value.0]) })
+    }
 }
 
 public enum Grouping {

@@ -13,10 +13,23 @@ public final class ThumbnailStore {
 
     public func load(_ id: String, _ px: Int) async -> NSImage? {
         if let hit = cached(id, px) { return hit }
-        guard let cg = await source.thumbnail(id, maxPixels: px, allowNetwork: false) else { return nil }
+        let source = source
+        guard let cg = await Task.detached(priority: .userInitiated, operation: {
+            await source.thumbnail(id, maxPixels: px, allowNetwork: false).map(Self.ready)
+        }).value else { return nil }
         let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
         cache.setObject(img, forKey: "\(px):\(id)" as NSString)
         return img
+    }
+
+    /// Decoded, in the layout the screen wants. Left as it came, the decoding
+    /// waits for the first draw and happens on the thread that answers clicks.
+    nonisolated static func ready(_ img: CGImage) -> CGImage {
+        guard let c = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: img.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return img }
+        c.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+        return c.makeImage() ?? img
     }
 }
 

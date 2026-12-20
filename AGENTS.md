@@ -68,7 +68,8 @@ Hard boundaries:
   folder library instead of Photos), `ATTIC_START` (`welcome` or `demo`),
   `ATTIC_SCRIPT` (scripted actions; fixture
   only). Steps are listed in `Sources/AtticKit/Script.swift`; `type:<keys>`
-  sends keystrokes through the app's own event queue, so the real window's
+  sends keystrokes through the app's own event queue (`click:` does the same
+  for mouse clicks), so the real window's
   keyboard shortcuts can be tested.
 - The binary also runs as a tool (from `dist/` or `.build/`, not the sandboxed
   install, except the two checks):
@@ -127,12 +128,12 @@ Build pieces, all of which work with just the Command Line Tools:
 6. **e2e walks** (`scripts/walks.sh`, about 8 s in three lanes): each walk
    opens Attic in the background on a fresh copy of the demo library and uses
    it through the accessibility API, as VoiceOver would: it presses buttons,
-   selects sidebar rows, chooses menu items, types into the rename field and
+   presses sidebar rows, chooses menu items, types into the rename field and
    reads the text back, waiting for each expectation rather than sleeping.
    Keyboard shortcuts go through `type:`. It never moves the mouse or takes
    the keyboard. Walks: `welcome`, `first-launch`, `duplicates-by-clicks`,
    `all-look-right`, `look-closer` (the photo viewer and the shortcuts list),
-   `keyboard`, `retakes-delete`, `best-of-export-rename-skip` and
+   `keyboard`, `same-spot` (repeated clicks at one point), `retakes-delete`, `best-of-export-rename-skip` and
    `menus-and-rescan`. Run one: `scripts/walks.sh keyboard`. Needs
    Accessibility permission for the terminal; without it, it says it was
    skipped.
@@ -172,6 +173,9 @@ said in three places.
 - Photos you let go wait in "Ready to delete". "Delete" appears only there,
   because only there does it delete. Elsewhere the words are "keep" and
   "let go".
+- Each photo in "Ready to delete" shows why it lost and, in its corner, the one
+  being kept instead (`Library.kept(insteadOf:keeping:)`). With none kept, it
+  says so. A photo alone on that page gave no clue why it was there.
 - "All look right" takes every suggestion in the section as one ⌘Z. It leaves
   out retakes whose dates disagree, which look alike but may be two occasions,
   and then says how many it takes.
@@ -313,5 +317,16 @@ Measured or confirmed, deliberately not fixed yet:
   Show people `exportFolder`, which resolves the link.
 - **A sandboxed launch of the real id moves the real decisions.** Tests use
   `AtticCheck.app`, and the migration file never goes into it.
-- **The system greys sidebar text to about 2:1 when the app isn't in front.**
-  `SidebarRow` sets its own colours.
+- **"The buttons sometimes freeze" was the page moving.** The message bar sat
+  above the page, so the first "Looks right" pushed the next one 39 points down
+  and further clicks in the same spot hit nothing (1 of 6 counted). The message
+  now floats over the page. Nothing may shift what's under the pointer after a
+  press. The walks press controls through accessibility, which finds a button
+  wherever it went, so `same-spot` clicks a fixed point (`click:x/y/times/ms`
+  in ATTIC_SCRIPT, through the app's own event queue; the mouse isn't moved).
+- **Don't let macOS colour the sidebar.** A `List` selection greys out when the
+  app is behind and turns bright blue when it's in front, and `SidebarRow`'s own
+  colours didn't follow: dark text on blue, found by the owner on 2026-12-20.
+  Every check runs with Attic behind, so none saw it. `Sidebar` is now plain
+  buttons with its own highlight, the same in front or behind. Anything that
+  changes when the window is in front can't be seen by the checks.

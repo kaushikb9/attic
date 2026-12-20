@@ -19,6 +19,8 @@ public enum Theme {
     typealias Pair = (UInt32, UInt32)
     static let bgHex: Pair = (0xFFFFFF, 0x1A1A1D)
     static let sideHex: Pair = (0xEEF4F8, 0x232327)
+    /// The sidebar row you're on.
+    static let pickHex: Pair = (0xD5E3EC, 0x3A3A40)
     static let cardHex: Pair = (0xFFFFFF, 0x2A2A2F)
     static let inkHex: Pair = (0x10202C, 0xF4F2EE)
     static let mutedHex: Pair = (0x566672, 0xA5A3A0)
@@ -32,6 +34,7 @@ public enum Theme {
 
     public static let bg = dynamic(bgHex.0, bgHex.1)
     public static let side = dynamic(sideHex.0, sideHex.1)
+    public static let pick = dynamic(pickHex.0, pickHex.1)
     public static let card = dynamic(cardHex.0, cardHex.1)
     public static let ink = dynamic(inkHex.0, inkHex.1)
     public static let muted = dynamic(mutedHex.0, mutedHex.1)

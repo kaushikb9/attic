@@ -110,22 +110,18 @@ final class Walk {
         guard AXUIElementPerformAction(e, kAXPressAction as CFString) == .success else { throw Failure(description: "pressing \"\(label)\" failed") }
     }
 
-    /// Selects a sidebar row by its name, as a click would.
+    /// The sidebar row of that name: a button whose value is its count.
+    func row(_ name: String) -> AXUIElement? {
+        window.flatMap { w in all(w).first { attr($0, kAXRoleAttribute) as? String == kAXButtonRole && attr($0, kAXDescriptionAttribute) as? String == name } }
+    }
+
     func sidebar(_ name: String) throws {
-        var row: AXUIElement?
-        try until("no sidebar row \"\(name)\"") {
-            row = window.flatMap { w in all(w).first { attr($0, kAXRoleAttribute) as? String == kAXRowRole && all($0).contains { words($0).contains(name) } } }
-            return row != nil
-        }
-        AXUIElementSetAttributeValue(row!, kAXSelectedAttribute as CFString, kCFBooleanTrue)
+        try until("no sidebar row \"\(name)\"") { row(name) != nil }
+        AXUIElementPerformAction(row(name)!, kAXPressAction as CFString)
     }
 
     /// The number shown beside a sidebar row, or nil when it shows none.
-    func count(_ name: String) -> Int? {
-        guard let w = window, let row = all(w).first(where: { attr($0, kAXRoleAttribute) as? String == kAXRowRole && all($0).contains { words($0).contains(name) } })
-        else { return nil }
-        return all(row).flatMap(words).compactMap(Int.init).first
-    }
+    func count(_ name: String) -> Int? { row(name).flatMap { attr($0, kAXValueAttribute) as? String }.flatMap(Int.init) }
 
     func expectCount(_ name: String, _ n: Int?) throws {
         try until("sidebar \(name) shows \(count(name).map(String.init) ?? "no count"), expected \(n.map(String.init) ?? "no count")") { count(name) == n }

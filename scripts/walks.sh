@@ -13,7 +13,7 @@ if [ "$1" = "--gif" ]; then  # light and dark at the same time
 fi
 [ $# -eq 0 ] || exec dist/walks dist/Attic.app "$@"
 T=$(mktemp -d); pids=""
-for lane in "welcome first-launch duplicates-by-clicks" "all-look-right look-closer keyboard" "retakes-delete best-of-export-rename-skip menus-and-rescan"; do
+for lane in "welcome first-launch duplicates-by-clicks" "all-look-right look-closer keyboard" "same-spot retakes-delete best-of-export-rename-skip menus-and-rescan"; do
   dist/walks dist/Attic.app $lane > "$T/$(echo "$lane" | cut -d' ' -f1)" 2>&1 & pids="$pids $!"
 done
 bad=0; for p in $pids; do wait "$p" || bad=1; done

@@ -88,12 +88,13 @@ not show your whole library.
   <img alt="Picking a fourth photo from a beach trip and exporting all four" src="docs/demo/best-of-light.gif">
 </picture>
 
-**One careful delete.** Photos you let go wait in **Ready to delete**. Change
-your mind about any of them, then delete the rest together.
+**One careful delete.** Photos you let go wait in **Ready to delete**, each
+next to the one you're keeping instead. Change your mind about any of them,
+then delete the rest together.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/marked-dark.png">
-  <img alt="Ready to delete: every photo you let go, each with a Keep this one button, and one Delete button" src="docs/screenshots/marked-light.png">
+  <img alt="Ready to delete: every photo you let go, with the one kept instead in its corner, a Keep this one button, and one Delete button" src="docs/screenshots/marked-light.png">
 </picture>
 
 Using iCloud Photos? Deleting here deletes on your iPhone and iPad too, since

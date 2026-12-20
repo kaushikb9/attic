@@ -28,9 +28,26 @@ enum Script {
                     win.setContentSize(NSSize(width: wh[0], height: wh[1])); win.center()
                 }
                 if step.hasPrefix("section:"), let s = AppModel.Section(rawValue: String(step.dropFirst(8))) { model.section = s }
+                if step.hasPrefix("click:") { await click(step.dropFirst(6).split(separator: "/").compactMap { Double($0) }) }
                 if step.hasPrefix("type:") { type(String(step.dropFirst(5))) }
             }
             FileHandle.standardError.write(Data("script: \(step) -> phase \(model.phase) section \(model.section.rawValue) photos \(model.photos.count) marked \(model.marked.count) message \(model.message ?? "-")\n".utf8))
+        }
+    }
+
+    /// `click:x/y/times/ms`: mouse clicks at a point of the window, from its top left, through the app's own event queue.
+    static func click(_ a: [Double]) async {
+        guard a.count >= 2, let win = NSApp.windows.first(where: { $0.isVisible }) else { return }
+        let at = NSPoint(x: a[0], y: win.frame.height - a[1])
+        for _ in 0..<(a.count > 2 ? Int(a[2]) : 1) {
+            for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let e = NSEvent.mouseEvent(with: kind, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                              windowNumber: win.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: kind == .leftMouseDown ? 1 : 0) {
+                    NSApp.postEvent(e, atStart: false)
+                }
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            try? await Task.sleep(for: .milliseconds(a.count > 3 ? a[3] : 200))
         }
     }
 

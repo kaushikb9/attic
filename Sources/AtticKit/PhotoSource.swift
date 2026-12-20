@@ -83,16 +83,18 @@ public final class PhotoKitSource: PhotoSource, @unchecked Sendable {
         o.isNetworkAccessAllowed = allowNetwork
         o.isSynchronous = false
         let size = CGSize(width: maxPixels, height: maxPixels)
-        return await withCheckedContinuation { (c: CheckedContinuation<CGImage?, Never>) in
+        // Photos answers on the main thread, so it only hands the picture over there.
+        let img = await withCheckedContinuation { (c: CheckedContinuation<NSImage?, Never>) in
             var done = false
             PHImageManager.default().requestImage(for: a, targetSize: size, contentMode: .aspectFit, options: o) { img, info in
                 // High quality may call back with a degraded image first; wait for the real one.
                 if mode == .highQualityFormat, (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
                 guard !done else { return }
                 done = true
-                c.resume(returning: img?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                c.resume(returning: img)
             }
         }
+        return img?.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
     public func original(_ id: String) async throws -> Data {

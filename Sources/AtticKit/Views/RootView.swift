@@ -29,12 +29,12 @@ public struct RootView: View {
                 NavigationSplitView {
                     Sidebar(session: session).navigationSplitViewColumnWidth(min: 210, ideal: 226)
                 } detail: {
-                    // The banner is an inset, not a sibling in a VStack: inserting a
-                    // view above the section blanked the whole split view on macOS 26
-                    // (sidebar included) the moment a message appeared.
+                    // The message floats over the page. As a bar above it, it
+                    // pushed "Looks right" out from under the pointer after the
+                    // first press, so the next ones hit nothing (2026-12-20).
                     SectionView(model: model)
-                        .safeAreaInset(edge: .top, spacing: 0) {
-                            if let m = model.message { Banner(text: m) { model.message = nil } }
+                        .overlay(alignment: .bottom) {
+                            if let m = model.message { Banner(text: m) { model.message = nil }.padding(.horizontal, 30).padding(.bottom, 18) }
                         }
                 }
                 .id(ObjectIdentifier(model))  // the demo and your library never share scroll or selection
@@ -145,18 +145,29 @@ struct Sidebar: View {
         }
     }
 
+    // Buttons, not a List: macOS paints a List's selection bright blue when the
+    // window is in front, and the row's own colours didn't follow (dark on blue,
+    // 2026-12-20). Drawn here, it's the same in front or behind, and a click
+    // leaves the keyboard with the photos.
     var body: some View {
-        List(selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
-            Section("Clean up") {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                heading("Clean up")
                 row(.duplicates, "square.on.square")
                 row(.retakes, "square.stack.3d.down.right")
+                heading("Curate").padding(.top, 14)
+                row(.bestOf, "star")
+                row(.marked, "trash").padding(.top, 18)
             }
-            Section("Curate") { row(.bestOf, "star") }
-            Section { row(.marked, "trash") }
+            .padding(.horizontal, 10).padding(.top, 8)
         }
-        .scrollContentBackground(.hidden)
         .background(Theme.side)
         .safeAreaInset(edge: .bottom) { footer }
+    }
+
+    func heading(_ t: String) -> some View {
+        Text(t).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
+            .padding(.horizontal, 8).padding(.bottom, 3).accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder var footer: some View {
@@ -190,26 +201,22 @@ struct Sidebar: View {
     }
 
     func row(_ s: AppModel.Section, _ icon: String) -> some View {
-        SidebarRow(title: s.title, icon: icon, count: count(s)).tag(s)
-    }
-}
-
-struct SidebarRow: View {
-    let title: String, icon: String
-    let count: Int
-    @Environment(\.backgroundProminence) private var prominence
-
-    var body: some View {
-        // Set by hand: the system greys sidebar text to about 2:1 whenever
-        // another app is in front, which is most of the time you glance at it.
-        let strong = prominence == .increased
-        Label {
-            HStack {
-                Text(title).foregroundStyle(strong ? Color.white : Theme.ink)
-                Spacer()
-                if count > 0 { Text(count.formatted()).monospacedDigit().foregroundStyle(strong ? Color.white : Theme.muted) }
+        let n = count(s), on = model.section == s
+        return Button { model.section = s } label: {
+            HStack(spacing: 9) {
+                Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 18)
+                Text(s.title).foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                if n > 0 { Text(n.formatted()).monospacedDigit().foregroundStyle(on ? Theme.ink : Theme.muted) }
             }
-        } icon: { Image(systemName: icon).foregroundStyle(strong ? Color.white : Theme.accent) }
+            .font(.system(size: 14))
+            .padding(.horizontal, 8).frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? Theme.pick : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(s.title).accessibilityValue(n > 0 ? n.formatted() : "")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -239,20 +246,38 @@ struct MarkedContent: View {
                 Text("Nothing here yet. Answer some groups in Duplicates or Retakes, then delete the photos you let go in one go.")
                     .font(Theme.second).foregroundStyle(Theme.muted)
             } else {
-                Text("Photos asks you to confirm. Deleted photos stay in Recently Deleted for 30 days.")
-                    .font(Theme.second).foregroundStyle(Theme.muted)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 190), spacing: 16, alignment: .top)], alignment: .leading, spacing: 18) {
-                    ForEach(model.marked) { p in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Thumb(id: p.id).clipShape(RoundedRectangle(cornerRadius: Theme.photoRadius, style: .continuous))
-                            Button("Keep this one") { model.unmark(p.id) }
-                                .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
-                        }
-                    }
+                Text((model.instead.isEmpty ? "" : "Photos you let go, each with the one you're keeping instead in its corner. ")
+                     + "Nothing is deleted until you press Delete. Photos asks once more, and keeps them in Recently Deleted for 30 days.")
+                    .font(Theme.second).foregroundStyle(Theme.muted).frame(maxWidth: 720, alignment: .leading)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 190), spacing: 16, alignment: .top)], alignment: .leading, spacing: 22) {
+                    ForEach(model.marked) { tile($0) }
                 }
             }
         }
         .padding(.horizontal, 30).padding(.bottom, 60)
+    }
+
+    /// A photo on its way out: why, and what stays instead.
+    func tile(_ p: Photo) -> some View {
+        let kept = model.instead[p.id]
+        let why = kept.map { Ranking.flaw(of: p, nextTo: $0) ?? "much the same" } ?? "you haven't kept one like it"
+        return VStack(alignment: .leading, spacing: 4) {
+            Thumb(id: p.id).clipShape(RoundedRectangle(cornerRadius: Theme.photoRadius, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    if let kept {
+                        Thumb(id: kept.id).frame(width: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.keep, lineWidth: 2).padding(-2))
+                            .shadow(color: .black.opacity(0.35), radius: 4, y: 1)   // seen on a white photo too
+                            .padding(8)
+                            .accessibilityLabel("Keeping this one instead").help("The one you're keeping instead")
+                    }
+                }
+                .padding(.bottom, 4)
+            Text(why.prefix(1).uppercased() + why.dropFirst()).font(Theme.caption).foregroundStyle(Theme.muted)
+            Button("Keep this one") { model.unmark(p.id) }
+                .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
+        }
     }
 }
 
@@ -263,14 +288,15 @@ struct Banner: View {
     // ("layoutSubtreeIfNeeded on a view which is already being laid out") and
     // the whole window drew blank after a delete (2026-09-26).
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
             Text(text).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button { close() } label: { Image(systemName: "xmark") }
+            Button { close() } label: { Image(systemName: "xmark").frame(width: 22, height: 22).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(Theme.muted).accessibilityLabel("Dismiss")
         }
-        .padding(.horizontal, 30).padding(.vertical, 10)
-        .background(Theme.soft, ignoresSafeAreaEdges: [])
+        .padding(.leading, 18).padding(.trailing, 12).padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.soft))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line))
+        .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
     }
 }
 
