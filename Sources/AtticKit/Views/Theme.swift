@@ -1,12 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// Six design tokens (paper, ink, muted, line, card, gold), plus a
-/// delete red that only ever means "this leaves your library".
-/// Text colours meet WCAG AA (4.5:1) on every surface they sit on, including
-/// goldSoft. tokens.css's light muted and gold fell short (4.4 and 3.9:1),
-/// so light muted, gold and del and dark muted are a step darker or lighter
-/// than the shared tokens (2026-10-03).
+/// Two looks that follow the Mac. Daylight (light): white, sea blue, the keeper
+/// framed in blue. Darkroom (dark): neutral charcoal where only the keeper stays
+/// lit, and coral for the one big action. Chosen by the owner from three
+/// directions on 2026-12-20. Text meets WCAG AA (4.5:1) on every surface it
+/// sits on; ThemeTests measures it.
 public enum Theme {
     static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { a in
@@ -16,41 +15,82 @@ public enum Theme {
         })
     }
 
-    public static let bg = dynamic(0xFAF8F4, 0x131210)
-    public static let card = dynamic(0xFFFFFF, 0x1B1A17)
-    public static let ink = dynamic(0x1C1B18, 0xE8E4DC)
-    public static let muted = dynamic(0x6D6860, 0x938C80)
-    public static let line = dynamic(0xE6E1D7, 0x2A2721)
-    public static let gold = dynamic(0x986709, 0xD49A2A)
-    public static let goldSoft = dynamic(0xF4EAD2, 0x2C2415)
-    public static let del = dynamic(0xB0412E, 0xE07A64)
-    public static let delSoft = dynamic(0xF6E3DE, 0x2E1B16)
+    /// (light, dark)
+    typealias Pair = (UInt32, UInt32)
+    static let bgHex: Pair = (0xFFFFFF, 0x1A1A1D)
+    static let sideHex: Pair = (0xEEF4F8, 0x232327)
+    static let cardHex: Pair = (0xFFFFFF, 0x2A2A2F)
+    static let inkHex: Pair = (0x10202C, 0xF4F2EE)
+    static let mutedHex: Pair = (0x566672, 0xA5A3A0)
+    static let lineHex: Pair = (0xD5DEE5, 0x45454C)
+    /// The keeper's frame and the word Keep.
+    static let keepHex: Pair = (0x0A6699, 0xF4F2EE)
+    static let accentHex: Pair = (0x0A6699, 0xFF8468)
+    static let onAccentHex: Pair = (0xFFFFFF, 0x2A0F08)
+    static let softHex: Pair = (0xDDEDF6, 0x33292A)
+    static let delHex: Pair = (0xB3372A, 0xFF9A82)
 
-    // Four sizes, no fifth (tokens.css), plus 20 for the page title.
-    public static let body = Font.system(size: 17)
-    public static let item = Font.system(size: 15.5, weight: .semibold)
+    public static let bg = dynamic(bgHex.0, bgHex.1)
+    public static let side = dynamic(sideHex.0, sideHex.1)
+    public static let card = dynamic(cardHex.0, cardHex.1)
+    public static let ink = dynamic(inkHex.0, inkHex.1)
+    public static let muted = dynamic(mutedHex.0, mutedHex.1)
+    public static let line = dynamic(lineHex.0, lineHex.1)
+    public static let keep = dynamic(keepHex.0, keepHex.1)
+    public static let accent = dynamic(accentHex.0, accentHex.1)
+    public static let onAccent = dynamic(onAccentHex.0, onAccentHex.1)
+    public static let soft = dynamic(softHex.0, softHex.1)
+    public static let del = dynamic(delHex.0, delHex.1)
+
+    // Five sizes, no sixth.
+    public static let title = Font.system(size: 28, weight: .bold)
+    public static let item = Font.system(size: 18, weight: .semibold)
     public static let second = Font.system(size: 15)
+    public static let button = Font.system(size: 14, weight: .semibold)
     public static let caption = Font.system(size: 13)
-    public static let title = Font.system(size: 20, weight: .semibold)
+
+    static let photoRadius: CGFloat = 8
 }
 
 struct ActionButton: ButtonStyle {
-    enum Kind { case primary, danger, plain }
+    enum Kind { case primary, accent, danger, plain }
     var kind: Kind = .plain
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let (fill, text): (Color, Color) = switch kind {
+        case .primary: (Theme.ink, Theme.bg)
+        case .accent: (Theme.accent, Theme.onAccent)
+        case .danger: (Theme.del, Theme.bg)
+        case .plain: (Theme.card, Theme.ink)
+        }
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
-            .padding(.horizontal, 14).padding(.vertical, 6)
-            .foregroundStyle(kind == .plain ? Theme.ink : Theme.card)
-            .background(RoundedRectangle(cornerRadius: 7).fill(
-                kind == .primary ? Theme.ink : kind == .danger ? Theme.del : Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(kind == .plain ? Theme.line : .clear))
-            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
+            .font(Theme.button)
+            .padding(.horizontal, 14).frame(height: 34)
+            .foregroundStyle(text)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(kind == .plain ? Theme.line : .clear))
+            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
             .contentShape(Rectangle())
+            .fixedSize()
+    }
+}
+
+/// How a photo looks when it is staying (lit, framed) or going (faded back).
+struct Lit: ViewModifier {
+    let on: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let dark = scheme == .dark
+        content
+            .saturation(on ? 1 : dark ? 0.4 : 0.5)
+            .overlay(RoundedRectangle(cornerRadius: Theme.photoRadius, style: .continuous)
+                .fill(dark ? Color(red: 0.1, green: 0.1, blue: 0.11) : .white).opacity(on ? 0 : dark ? 0.5 : 0.35))
+            .overlay(RoundedRectangle(cornerRadius: Theme.photoRadius + 4, style: .continuous)
+                .strokeBorder(on ? Theme.keep : .clear, lineWidth: 2.5).padding(-5))
     }
 }
 
 /// "1 group", "3 groups".
-func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) \(n == 1 ? one : many ?? one + "s")" }
+func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n.formatted()) \(n == 1 ? one : many ?? one + "s")" }

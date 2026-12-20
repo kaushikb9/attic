@@ -18,6 +18,9 @@ NEW=""
 [ -n "$SKIP_CHECK" ] || ./check.sh
 scripts/build-app.sh >/dev/null
 scripts/public-check.sh --app   # the release build itself must be clean
+# and must ship what the README promises: sandboxed, with no way to the network
+ENT=$(codesign -d --entitlements - --xml dist/Attic.app 2>/dev/null)
+echo "$ENT" | grep -q app-sandbox && ! echo "$ENT" | grep -q security.network || { echo "release: the app is not sandboxed, or can use the network"; exit 1; }
 STAGE=$(mktemp -d)/Attic
 mkdir -p "$STAGE"
 cp -R dist/Attic.app "$STAGE/"
@@ -41,7 +44,7 @@ $NEW
 
 Download **Attic.dmg**, open it and drag Attic to Applications. Needs macOS 15 or later on Apple Silicon.
 
-Attic isn't notarized yet: the first time you open it, go to System Settings › Privacy & Security and click **Open Anyway**.
+Attic isn't notarized: the first time you open it, click **Done** on the warning, then go to System Settings › Privacy & Security and click **Open Anyway**.
 NOTES
   echo "release: published $TAG"
 fi

@@ -14,4 +14,4 @@ the app's look, name or status changes, and bump `updated` when you do.
 showcase/shoot.sh
 ```
 
-Builds a debug app, generates the illustrated demo library (`--make-demo`, drawn in code, no real photos), opens Best of in the background at 1280×800 in each look and captures the window without its shadow (`window-check.swift --save-plain`). Needs Screen Recording for the terminal.
+Builds a debug app, generates the illustrated demo library (`--make-demo`, drawn in code, no real photos), opens Retakes in the background at 1280×800 in each look and captures the window without its shadow (`window-check.swift --save-plain`). Needs Screen Recording for the terminal.

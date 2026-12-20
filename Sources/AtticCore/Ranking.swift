@@ -30,17 +30,17 @@ public enum Ranking {
         }
         public var win: String {
             switch self {
-            case .resolution: "it is the full-size original"
-            case .faces: "the faces are clearest"
-            case .aesthetic: "it is the best composed"
-            case .sharpness: "it is the sharpest"
-            case .exposure: "it is the best exposed"
+            case .resolution: "the full-size original"
+            case .faces: "clearest faces"
+            case .aesthetic: "best framing"
+            case .sharpness: "sharpest"
+            case .exposure: "best light"
             }
         }
         public var flaw: String {
             switch self {
             case .resolution: "a smaller copy"
-            case .faces: "a face is blurred or eyes closed"
+            case .faces: "unclear faces"
             case .aesthetic: "weaker framing"
             case .sharpness: "blurrier"
             case .exposure: "blown or crushed exposure"
@@ -128,11 +128,13 @@ public enum Ranking {
     }
 
     static func reason(_ photos: [Photo], _ sig: [Signal: [Double?]], _ keep: Int, _ runner: Int) -> String {
-        if photos[keep].asset.favorite { return "Keep #\(keep + 1): you marked it as a favourite." }
+        if photos[keep].asset.favorite { return "Your favourite" }
         let wins = Array(edges(sig, keep, runner).prefix(2))
         if wins.isEmpty {
-            return "Keep #\(keep + 1). These \(photos.count) are near-identical, so any one will do."
+            return "Near-identical, so any one will do"
         }
-        return "Keep #\(keep + 1): " + wins.map(\.win).joined(separator: " and ") + ". #\(runner + 1) is the next best."
+        let said = wins == [.resolution] ? wins[0].win
+            : wins.map(\.win).joined(separator: " and ") + " of the \(photos.count)"
+        return said.prefix(1).uppercased() + said.dropFirst()
     }
 }

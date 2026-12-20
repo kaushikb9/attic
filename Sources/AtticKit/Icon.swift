@@ -39,7 +39,44 @@ struct IconArt: View {
     }
 }
 
+/// What a shared link to the repo shows: 1280 × 640, GitHub's size.
+struct SocialCard: View {
+    let shots: [CGImage]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(spacing: 14) {
+                    IconArt().scaleEffect(64.0 / 1024).frame(width: 64, height: 64)
+                    Text("Attic").font(.system(size: 34, weight: .bold)).foregroundStyle(Theme.ink)
+                }
+                Text("Clean up your photos without uploading them.")
+                    .font(.system(size: 50, weight: .bold)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                Text("No account, no AI service. macOS blocks Attic from the internet.")
+                    .font(.system(size: 25)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(width: 560, alignment: .leading).padding(.leading, 64)
+            ArtPile(shots: shots).scaleEffect(0.86).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(width: 1280, height: 640).background(Theme.side).clipped()
+        .environment(\.colorScheme, .dark)
+    }
+}
+
 public enum Icon {
+    @MainActor
+    public static func social(to url: URL) throws {
+        var out: NSImage?
+        NSAppearance(named: .darkAqua)!.performAsCurrentDrawingAppearance {
+            let r = ImageRenderer(content: SocialCard(shots: Demo.friends())); r.scale = 1
+            out = r.nsImage
+        }
+        guard let tiff = out?.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
+            throw AtticError("social card did not render")
+        }
+        try png.write(to: url)
+    }
+
     @MainActor
     public static func png(to url: URL) throws {
         let r = ImageRenderer(content: IconArt())

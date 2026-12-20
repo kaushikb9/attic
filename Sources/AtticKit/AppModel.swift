@@ -7,7 +7,7 @@ import Observation
 /// code the buttons do.
 @MainActor @Observable
 public final class AppModel {
-    public enum Phase: Equatable { case starting, denied, analyzing(Int, Int), ready }
+    public enum Phase: Equatable { case starting, welcome, denied, analyzing(Int, Int), ready }
     public enum Section: String, CaseIterable, Identifiable, Hashable {
         case duplicates, retakes, bestOf, marked
         public var id: String { rawValue }
@@ -26,9 +26,12 @@ public final class AppModel {
     public var section: Section = .duplicates
     public var eventFilter: EventFilter = .todo
     public private(set) var photos: [String: Photo] = [:]
+    @ObservationIgnored private var library = Library()
     public private(set) var grouping = Grouping.Result()
     public private(set) var events: [Event] = []
     public private(set) var unavailable = 0
+    /// How long the last scan took, start to finish.
+    public private(set) var scanSeconds: Double?
     /// One line for the person using it: what happened, or what went wrong and how to fix it.
     public var message: String?
     public private(set) var working: Set<String> = []
@@ -66,28 +69,40 @@ public final class AppModel {
 
     // MARK: lifecycle
 
+    /// At launch. Before macOS asks for your photos, the welcome page says what
+    /// Attic does with them.
     public func start() async {
+        guard phase == .starting else { return }
+        guard source.asked else { phase = .welcome; return }
+        await begin()
+    }
+
+    public func begin() async {
+        phase = .starting
         guard await source.requestAccess() == .granted else { phase = .denied; return }
         await rescan()
     }
 
     public func rescan() async {
+        let began = ContinuousClock.now
         let assets = await source.loadAssets()
         phase = .analyzing(0, assets.count)
         let result = await analyzer.analyze(assets, source: source) { done, total in
             Task { @MainActor in if case .analyzing = self.phase { self.phase = .analyzing(done, total) } }
         }
+        library = await Task.detached(priority: .userInitiated) { Library(result.photos) }.value
         photos = Dictionary(uniqueKeysWithValues: result.photos.map { ($0.id, $0) })
         unavailable = result.unavailable
         rebuild()
+        let took = ContinuousClock.now - began
+        scanSeconds = Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18
         phase = .ready
         writeSummary()
     }
 
     public func rebuild() {
-        let all = Array(photos.values)
-        grouping = Grouping.build(all, state: state)
-        events = Events.build(all, groups: grouping, state: state)
+        grouping = Grouping.build(library, state: state)
+        events = Events.build(library.photos, groups: grouping, state: state)
         let live = Set((grouping.duplicates + grouping.retakes).map(\.id))
         keepEdits = keepEdits.filter { live.contains($0.key) }
     }
@@ -110,8 +125,11 @@ public final class AppModel {
         (kind == .duplicates ? grouping.duplicates : grouping.retakes).filter { !skippedGroups.contains($0.id) }
     }
 
-    public func keepSet(_ g: PhotoGroup) -> Set<String> {
-        keepEdits[g.id] ?? Set([g.keeper]).union(g.reviewed.filter { state.decisions[$0]?.verdict == .keep })
+    public func keepSet(_ g: PhotoGroup) -> Set<String> { keepEdits[g.id] ?? suggestedKeep(g) }
+
+    /// The keeper, plus anything you decided to keep before.
+    public func suggestedKeep(_ g: PhotoGroup) -> Set<String> {
+        Set([g.keeper]).union(g.reviewed.filter { state.decisions[$0]?.verdict == .keep })
     }
 
     public func toggle(_ g: PhotoGroup, _ id: String) {
@@ -128,6 +146,28 @@ public final class AppModel {
         record(g.photos.map { ($0.id, keep.contains($0.id) ? .keep : .delete) },
                g.kind == .duplicates ? .duplicates : .confirm,
                done: n > 0 ? "Marked \(n) for deletion" : "Kept all \(g.photos.count)")
+    }
+
+    /// Groups "Mark all" acts on: the ones with something to delete, except
+    /// retakes whose dates disagree. Those look alike but may be two
+    /// occasions, so they wait for you.
+    public func clear(_ kind: PhotoGroup.Kind) -> [PhotoGroup] {
+        visibleGroups(kind).filter { g in
+            keepSet(g).count < g.photos.count && !keepSet(g).isEmpty && !(kind == .retakes && g.datesDisagree)
+        }
+    }
+
+    /// Takes every clear suggestion at once. One ⌘Z brings them all back, and
+    /// nothing leaves Photos until you delete what's marked.
+    public func confirmAll(_ kind: PhotoGroup.Kind) {
+        let groups = clear(kind)
+        guard !groups.isEmpty else { return }
+        let items = groups.flatMap { g in
+            let keep = keepSet(g)
+            return g.photos.map { ($0.id, keep.contains($0.id) ? Decision.Verdict.keep : .delete) }
+        }
+        record(items, kind == .duplicates ? .duplicates : .confirm,
+               done: "Marked \(items.filter { $0.1 == .delete }.count) from \(plural(groups.count, "group"))")
     }
 
     public func keepAll(_ g: PhotoGroup) {
@@ -156,14 +196,19 @@ public final class AppModel {
             undoStack.append(.decisions(before))
             message = "\(done) · ⌘Z undoes"
         } catch {
-            message = "Not saved: \(error.localizedDescription). Check that ~/Library/Application Support/Attic is writable."
+            message = "Not saved: \(error.localizedDescription). Check that this Mac has free space, then try again."
         }
         rebuild()
         writeSummary()
     }
 
     /// Test hook: forget photos as if deleted, without touching the source.
-    func debugDrop(_ ids: [String]) { for id in ids { photos[id] = nil }; rebuild() }
+    func debugDrop(_ ids: [String]) { forget(ids); rebuild() }
+
+    private func forget(_ ids: [String]) {
+        for id in ids { photos[id] = nil }
+        library.remove(Set(ids))
+    }
 
     public var canUndo: Bool { !undoStack.isEmpty }
 
@@ -196,7 +241,7 @@ public final class AppModel {
         do {
             try await source.delete(ids)
             try? save { s in for id in ids { s.decisions[id] = nil } }
-            for id in ids { photos[id] = nil }
+            forget(ids)
             undoStack.removeAll()  // Photos owns undo now: Recently Deleted
             rebuild()
             message = "Deleted \(ids.count) photo\(ids.count == 1 ? "" : "s"). They stay in Recently Deleted in Photos for 30 days."
@@ -212,6 +257,12 @@ public final class AppModel {
 
     public func visibleEvents(_ f: EventFilter) -> [Event] { events.filter { status($0).rawValue == f.rawValue } }
     public func status(_ e: Event) -> BestEvent.Status { state.best[e.id]?.status ?? .todo }
+    /// Where an exported event's photos are, if they're still there.
+    public func exportFolder(_ e: Event) -> URL? {
+        guard let f = state.best[e.id]?.folder else { return nil }
+        let url = exporter.root.appendingPathComponent(f)
+        return FileManager.default.fileExists(atPath: url.path) ? url.resolvingSymlinksInPath() : nil  // the sandbox links to your Pictures
+    }
     public func name(_ e: Event) -> String { state.best[e.id]?.name ?? e.autoName }
 
     public func picked(_ e: Event) -> Set<String> {
@@ -228,6 +279,7 @@ public final class AppModel {
         let ids = e.candidates.map(\.id).filter(picked(e).contains)
         guard !ids.isEmpty else { message = "Tick at least one photo to export, or skip the event."; return }
         await exportNamed(e, name: name(e), picked: ids)
+        if message == nil { message = "Exported \(plural(ids.count, "photo")) to \(exporter.root.lastPathComponent). The event is under Exported now." }
     }
 
     private func exportNamed(_ e: Event, name: String, picked ids: [String]) async {

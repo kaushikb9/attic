@@ -12,15 +12,22 @@ public final class Analyzer: @unchecked Sendable {
 
     public static let thumbPixels = 512
     let cacheURL: URL?
+    /// How often a long first scan saves, so quitting halfway loses little.
+    static let saveEvery: TimeInterval = 30
     private var cache: [String: Entry] = [:]
+    private var loaded = false
     private let lock = NSLock()
 
-    public init(cacheURL: URL?) {
-        self.cacheURL = cacheURL
+    public init(cacheURL: URL?) { self.cacheURL = cacheURL }
+
+    /// On the first scan, not at init: the window opens before a big cache is read.
+    func load() {
+        guard !loaded else { return }
+        loaded = true
         if let cacheURL, let data = try? Data(contentsOf: cacheURL),
            let file = try? JSONDecoder.atticKit.decode(CacheFile.self, from: data),
            file.version == Features.version {
-            cache = file.entries
+            lock.withLock { cache = file.entries }
         }
     }
 
@@ -32,11 +39,13 @@ public final class Analyzer: @unchecked Sendable {
 
     public func analyze(_ assets: [Asset], source: PhotoSource,
                         progress: @escaping @Sendable (Int, Int) -> Void) async -> Result {
+        load()
         let total = assets.count
         var photos: [Photo] = []
         var unavailable = 0
         var done = 0
         var fresh = 0
+        var saved = Date()
         await withTaskGroup(of: (Asset, Features?).self) { group in
             var it = assets.makeIterator()
             func next() -> Bool {
@@ -69,12 +78,18 @@ public final class Analyzer: @unchecked Sendable {
                     unavailable += 1
                 }
                 if done % 25 == 0 || done == total { progress(done, total) }
-                if fresh > 0 && fresh % 200 == 0 { save() }
+                if fresh > 0, Date().timeIntervalSince(saved) > Self.saveEvery { save(); fresh = 0; saved = Date() }
                 _ = next()
             }
         }
-        save()
+        if fresh > 0 { save() }
         return Result(photos: photos, unavailable: unavailable)
+    }
+
+    /// For the benchmark: as if these photos had just been looked at.
+    func fill(_ photos: [Photo]) {
+        loaded = true
+        lock.withLock { for p in photos { cache[p.id] = Entry(modified: p.asset.date, features: p.features) } }
     }
 
     public func save() {

@@ -155,13 +155,15 @@ public enum Events {
     }
 
     public static func dates(_ a: Date, _ b: Date, calendar: Calendar = .current) -> String {
-        let f = DateFormatter(); f.calendar = calendar; f.locale = Locale(identifier: "en_GB"); f.timeZone = calendar.timeZone
-        func fmt(_ d: Date, _ p: String) -> String { f.dateFormat = p; return f.string(from: d) }
-        if calendar.isDate(a, inSameDayAs: b) { return fmt(a, "d MMM yyyy") }
+        let base = Date.VerbatimFormatStyle.self
+        func fmt(_ d: Date, _ p: Date.FormatString) -> String {
+            d.formatted(base.init(format: p, locale: Locale(identifier: "en_GB"), timeZone: calendar.timeZone, calendar: calendar))
+        }
+        if calendar.isDate(a, inSameDayAs: b) { return fmt(a, "\(day: .defaultDigits) \(month: .abbreviated) \(year: .defaultDigits)") }
         let sameMonth = calendar.component(.month, from: a) == calendar.component(.month, from: b)
             && calendar.component(.year, from: a) == calendar.component(.year, from: b)
-        if sameMonth { return "\(fmt(a, "d"))–\(fmt(b, "d MMM yyyy"))" }
-        return "\(fmt(a, "d MMM")) – \(fmt(b, "d MMM yyyy"))"
+        if sameMonth { return "\(fmt(a, "\(day: .defaultDigits)"))–\(fmt(b, "\(day: .defaultDigits) \(month: .abbreviated) \(year: .defaultDigits)"))" }
+        return "\(fmt(a, "\(day: .defaultDigits) \(month: .abbreviated)")) – \(fmt(b, "\(day: .defaultDigits) \(month: .abbreviated) \(year: .defaultDigits)"))"
     }
 
     public static func build(_ photos: [Photo], groups: Grouping.Result, state: AtticState,

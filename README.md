@@ -1,91 +1,150 @@
 # Attic
 
-A Mac app for your Apple Photos library: find duplicates, clean up retakes,
-and pick the best photos from every trip and event. Everything runs on your
-Mac. Your photos are never uploaded anywhere.
+**Clean up your photos without uploading them.** A free Mac app for your Apple
+Photos library. It finds duplicates, picks the best of your retakes, and pulls
+the best shots out of every trip.
 
 **[Download Attic for Mac](../../releases/latest/download/Attic.dmg)**
 · macOS 15+ · Apple Silicon · free and open source
 
-![Attic icon](docs/icon.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/demo/retakes-dark.gif">
+  <img alt="Attic suggesting the best of five tries at a photo, then marking all eleven leftovers at once" src="docs/demo/retakes-light.gif">
+</picture>
 
-## Why you'd use it
+- **Private.** Your photos never leave your Mac. No account, no AI company,
+  and macOS itself stops Attic from reaching the internet.
+- **Fast.** About 1,500 real photos, ready to review 11 seconds after opening
+  the app (M4).
+- **Careful.** It suggests and you decide. Nothing is deleted until you say so,
+  Photos asks once more, and deleted photos can be restored for 30 days.
 
-- **You took eleven shots to get one where everyone's eyes are open.** Attic
-  groups those tries together, suggests the keeper ("the faces are clearest";
-  "#2 blinked"), and marks the rest to delete in one go.
-- **The same photo is in your library three times.** It came back from a
-  WhatsApp group, a friend's AirDrop and a second import. Attic finds copies
-  even years apart and keeps the full-size original.
-- **iCloud says your storage is full.** Clearing retakes and copies is the
-  fastest way to win space back without touching the photos that matter.
-- **You want the best 20 photos from a trip,** for a photo book, a slideshow or
-  the family group. Attic splits your library into events (a beach week, a
-  mountain weekend, a city evening), suggests three picks for each, and exports
-  the ones you tick to one folder.
-- **You want to give an app or an AI assistant some of your photos, not all of
-  them.** Export a curated folder and share only that. The rest of your library
-  stays put.
+## Private, and you can check
 
-## How it looks
+Many tools that tidy photos send them to an AI model on someone else's
+computer. Attic uses the photo analysis Apple builds into macOS, on your Mac's
+own chip.
 
-These screenshots use an illustrated demo library, drawn in code with no real
-photos. Run `Attic --make-demo <dir>` to generate it.
+You don't have to take that on trust. Attic runs in the Mac's app sandbox and
+has no permission to use the network, so macOS refuses any connection it tries.
+See for yourself:
 
-**Retakes:** several tries at one moment, with the keeper suggested and the
-reason given.
-![Retakes](docs/screenshots/retakes.png)
+```sh
+/Applications/Attic.app/Contents/MacOS/Attic --privacy-check
+```
 
-**Duplicates:** the same picture more than once. The small re-saved copy goes,
-and the original stays.
-![Duplicates](docs/screenshots/duplicates.png)
+```
+internet: blocked
+sandbox: app.attic.mac
+```
 
-**Best of:** events by time, place and activity, three picks each. Nothing is
-exported until you press Export.
-![Best of](docs/screenshots/best-of.png)
+Two things do go through Apple, and only when you ask:
 
-**One careful delete:** everything you marked, in one place. Photos asks you
-to confirm, and deleted photos stay in Recently Deleted for 30 days.
-![Marked for deletion](docs/screenshots/marked.png)
+- **Exporting a photo that's only in iCloud.** Photos downloads the original
+  for you, the same as when you open it there.
+- **"Name places with Apple Maps"**, off by default. It sends each event's
+  approximate location, never a photo, to Apple to get its name.
 
-## Privacy
+Exported photos keep their date and location and nothing else: no camera, lens
+or serial numbers.
 
-- Photos are analysed on your Mac with Apple's Vision framework.
-- Nothing is uploaded, and photos that are only in iCloud aren't downloaded
-  for analysis. Originals are fetched only for photos you export.
-- One setting is off by default: "Name places with Apple Maps" sends each
-  event's approximate location to Apple to name it.
-- Your decisions are remembered locally, so a rescan only asks about new
-  photos.
+## Fast
+
+Measured on an Apple M4 with `Attic --bench`, which anyone can run. It
+uses made-up photos:
+
+| | 5,000 photos | 20,000 photos |
+|---|---|---|
+| Find every look-alike | 0.03 s | 0.34 s |
+| Reopen a library it has seen | 0.07 s | 0.3 s |
+| One decision, saved and redrawn | 0.03 s | 0.13 s |
+
+The first look at each photo takes about 10 ms, six at a time. After that,
+only new and edited photos are looked at again.
+
+## What it does
+
+**Retakes.** You took five to get one where everyone's eyes are open. Attic
+groups the tries, suggests the one to keep, and says what's wrong with the
+rest. Click a photo to look closer, change anything you like, or mark all the
+leftovers in one go.
+
+**Duplicates.** The same photo came back from a WhatsApp group, a friend's
+AirDrop and a second import. Attic finds copies even years apart and keeps the
+full-size original.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/duplicates-dark.png">
+  <img alt="Duplicates: each full-size original is framed to keep, its small re-saved copy is faded" src="docs/screenshots/duplicates-light.png">
+</picture>
+
+**Best of.** Attic splits your library into events, such as a beach week or a
+city evening, and suggests three photos from each. The ones you tick go to one
+folder, ready for a photo book, the family group, or an assistant you'd rather
+not show your whole library.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/demo/best-of-dark.gif">
+  <img alt="Picking a fourth photo from a beach trip and exporting all four" src="docs/demo/best-of-light.gif">
+</picture>
+
+**One careful delete.** Everything you marked waits in one place. Change your
+mind about any photo, then delete the rest together.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/marked-dark.png">
+  <img alt="Marked for deletion: every marked photo, each with a Keep instead button, and one Delete button" src="docs/screenshots/marked-light.png">
+</picture>
+
+Using iCloud Photos? Deleting here deletes on your iPhone and iPad too, since
+it's the same library.
+
+The pictures above are a drawn demo library, with no real photos in it.
 
 ## Install
 
-1. [Download Attic.dmg](../../releases/latest/download/Attic.dmg),
-   open it, and drag Attic to **Applications**. If you aren't an admin on this
-   Mac, use **~/Applications** instead (create the folder if it doesn't exist).
-2. The first time you open it, macOS says it can't verify the app. Attic isn't
-   notarized by Apple yet. Open **System Settings › Privacy & Security**,
-   scroll down, and click **Open Anyway** next to Attic.
-3. Allow access to your photo library when asked.
+1. [Download Attic.dmg](../../releases/latest/download/Attic.dmg), open it, and
+   drag Attic to **Applications**.
+2. Open Attic. macOS will say it can't verify the app, because Attic isn't
+   in Apple's paid developer programme. Click **Done**, then go to **System
+   Settings › Privacy & Security**, scroll down to Security, and click **Open
+   Anyway**. You only do this once per version.
+
+   ![The warning: click Done. Then in System Settings, Privacy and Security, click Open Anyway](docs/first-launch.svg)
+3. Choose **Try it on demo photos** to look around first, or **Look through my
+   photos** to start. macOS then asks whether Attic may use your library.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png">
+  <img alt="The welcome page, with buttons to look through your photos or try the demo" src="docs/screenshots/welcome-light.png">
+</picture>
 
 To update, quit Attic and drag the new version over the old one. Your
-decisions stay; they live in `~/Library/Application Support/Attic`.
-Tip: `gh release download -R <owner>/attic -p Attic.dmg` downloads without the
-quarantine flag, so there's no "Open Anyway" step.
+decisions stay.
 
-## Build from source
+Rather not click through the warning? Download it with
+`gh release download -R <owner>/attic -p Attic.dmg`, or
+[build it yourself](#build-it-yourself).
 
-Needs the Xcode Command Line Tools (`xcode-select --install`). Xcode itself
-isn't needed.
+## What it doesn't do
+
+- There's no chat box. You review groups, and it remembers what you decided.
+- It won't judge a one-off photo. It only compares photos that look alike.
+- Videos aren't looked at. Photos that are only in iCloud, with no preview on
+  this Mac, aren't either, and the sidebar says how many.
+- It's for Macs with Apple Silicon. There's no iPhone or Windows version.
+
+## Build it yourself
+
+Needs the Xcode Command Line Tools (`xcode-select --install`), not Xcode.
 
 ```sh
-./check.sh               # tests and checks
+./check.sh               # tests, the real window, every control, the privacy check
 ./deploy.sh              # build and install to ~/Applications
-scripts/screenshots.sh   # regenerate the README screenshots from the demo library
+scripts/screenshots.sh   # regenerate every picture on this page
 ```
 
-Maintainers release with `git tag -a vX.Y.Z -m "<what changed>" && ./release.sh --publish`.
-See [AGENTS.md](AGENTS.md) for how it works.
+[AGENTS.md](AGENTS.md) explains how it works and how it's tested.
 
 ## License
 

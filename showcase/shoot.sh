@@ -8,7 +8,7 @@ CONFIG=debug scripts/build-app.sh >/dev/null
 LIB=$(mktemp -d)/demo
 dist/Attic.app/Contents/MacOS/Attic --make-demo "$LIB" >/dev/null
 for look in light dark; do
-  swift scripts/window-check.swift dist/Attic.app "$LIB" "$look,size:1280x800,section:bestOf" --save-plain "showcase/$look.png" >/dev/null
+  swift scripts/window-check.swift dist/Attic.app "$LIB" "$look,size:1280x800,section:retakes" --save-plain "showcase/$look.png" >/dev/null
   sips -z 800 1280 "showcase/$look.png" >/dev/null
   echo "showcase: $look.png"
 done

@@ -16,6 +16,31 @@ public struct PhotoGroup: Identifiable, Hashable, Sendable {
     public var datesDisagree: Bool { timeSpan > Grouping.Tuning().hourS }
 }
 
+/// The photos with every look-alike pair among them. Finding the pairs is the
+/// slow part and doesn't depend on what you decide, so it runs once per scan
+/// and each decision only filters it.
+public struct Library: Sendable {
+    public private(set) var photos: [Photo]
+    private(set) var pairs: [(Int, Int, Float)]
+
+    public init() { photos = []; pairs = [] }
+
+    public init(_ photos: [Photo], tuning: Grouping.Tuning = .init()) {
+        self.photos = photos
+        pairs = Similarity.nearPairs(photos.map(\.features.print), limit: tuning.pairLimit)
+    }
+
+    public mutating func remove(_ ids: Set<String>) {
+        var position = [Int](repeating: -1, count: photos.count)
+        var kept: [Photo] = []
+        for (i, p) in photos.enumerated() where !ids.contains(p.id) { position[i] = kept.count; kept.append(p) }
+        pairs = pairs.compactMap { i, j, d in
+            position[i] < 0 || position[j] < 0 ? nil : (position[i], position[j], d)
+        }
+        photos = kept
+    }
+}
+
 public enum Grouping {
     /// Set on a real ~650-photo library from the numbers, not by eye: under 0.45 was the same shot at any gap; 0.45
     /// to 0.55 was a retake only within minutes. Near-copies (<0.15 with a
@@ -30,6 +55,8 @@ public enum Grouping {
         public var hourBonus: Float = 0.03
         public var dupDistance: Float = 0.15
         public var dupHamming = 5
+        /// Nothing further apart than this can end up in a group.
+        var pairLimit: Float { max(cut + nearBonus + 0.01, dupDistance) }
         public init() {}
     }
 
@@ -42,11 +69,20 @@ public enum Grouping {
     }
 
     public static func build(_ all: [Photo], state: AtticState, tuning t: Tuning = Tuning()) -> Result {
+        build(Library(all, tuning: t), state: state, tuning: t)
+    }
+
+    public static func build(_ library: Library, state: AtticState, tuning t: Tuning = Tuning()) -> Result {
         // Shots marked for deletion are out; the rest may still group.
-        let photos = all.filter { state.decisions[$0.id]?.verdict != .delete }
-        let prints = photos.map(\.features.print)
-        let limit = t.cut + t.nearBonus + 0.01
-        let pairs = Similarity.nearPairs(prints, limit: max(limit, t.dupDistance))
+        var photos: [Photo] = []
+        var position = [Int](repeating: -1, count: library.photos.count)
+        for (i, p) in library.photos.enumerated() where state.decisions[p.id]?.verdict != .delete {
+            position[i] = photos.count
+            photos.append(p)
+        }
+        let pairs = library.pairs.compactMap { i, j, d in
+            position[i] < 0 || position[j] < 0 ? nil : (position[i], position[j], d)
+        }
         var result = Result()
 
         // 1. Duplicates: near-identical pixels, at any time apart.
@@ -97,11 +133,9 @@ public enum Grouping {
         var reason: String
         if kind == .duplicates {
             r = duplicateRank(photos)
-            let k = photos.firstIndex { $0.id == r.keeper }! + 1
-            let smaller = photos.contains { $0.asset.pixels < photos[k - 1].asset.pixels * 0.9 }
-            reason = smaller
-                ? "Keep #\(k), the full-size original. The others are smaller copies."
-                : "These \(photos.count) are the same picture. Keep #\(k)."
+            let k = photos.first { $0.id == r.keeper }!
+            let smaller = photos.contains { $0.asset.pixels < k.asset.pixels * 0.9 }
+            reason = smaller ? "The full-size original" : "The same picture \(photos.count) times"
         } else {
             r = Ranking.rank(photos)
             reason = r.reason

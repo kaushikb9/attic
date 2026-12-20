@@ -1,7 +1,7 @@
 # Attic
 
 ```sh
-./check.sh     # tests, app bundle, section snapshots, real-window checks, e2e walks, public-safety scan
+./check.sh     # tests, snapshots, the real window, the privacy check, e2e walks, public-safety scan (about 30 s)
 ./deploy.sh    # check, build release, install ~/Applications/Attic.app
 ./release.sh   # on a v* tag: check, build, package dist/Attic-<version>.dmg (+ Attic.dmg); --publish to release
 ```
@@ -29,9 +29,14 @@ sidebar section, so more tools can slot in later.
   30 days.
 
 Hard boundaries:
-- **Photos stay on the Mac.** Analysis is Apple Vision, on-device. The one
-  exception is opt-in: "Name places with Apple Maps" sends each event's
-  approximate location to Apple.
+- **Photos stay on the Mac, and macOS enforces it.** Analysis is Apple Vision,
+  on-device, never an LLM provider. Release builds are sandboxed with no
+  network entitlement (`scripts/Attic.entitlements`), so a connection is
+  refused; `scripts/privacy-check.sh` proves it on every check. Never add
+  `com.apple.security.network.*`. The one exception is opt-in: "Name places
+  with Apple Maps" sends each event's approximate location to Apple, through
+  a system service, which the sandbox allows. Keep every public claim true to
+  that: "photos never leave", not "nothing ever does".
 - **No iCloud downloads for analysis.** It uses the previews already on the
   Mac, falling back to smaller ones. Export fetches originals only for the
   photos you tick.
@@ -40,7 +45,7 @@ Hard boundaries:
 - **Nothing is deleted without Photos' own confirmation**, and never one by one.
 - **Agents never look at the owner's photos.** Check the look with
   `--snapshot` on the synthetic fixture, and check real runs through
-  `~/Library/Application Support/Attic/last-run.json`, which holds counts only.
+  `last-run.json` in the state folder (below), which holds counts only.
 
 ## How to run
 
@@ -49,29 +54,43 @@ Hard boundaries:
 - The app: `./deploy.sh`, then `open ~/Applications/Attic.app`. The first
   launch asks for Photos access. Each rebuild changes the ad-hoc signature, so
   macOS may ask again.
-- State: `~/Library/Application Support/Attic/`.
+- State: `~/Library/Containers/app.attic.mac/Data/Library/Application
+  Support/Attic/` for release builds (0.2.0 on), `~/Library/Application
+  Support/Attic/` for debug builds and for 0.1.4 and older. The first release
+  launch moves the old folder in (`scripts/container-migration.plist`), so an
+  older version opened afterwards starts empty.
   - `state.json`: decisions per photo, Best of ticks and names, the
     place-name setting.
   - `features.json`: the analysis cache, keyed by photo id and modification
     date.
   - `last-run.json`: counts only.
-- Overrides: `ATTIC_HOME`, `ATTIC_BEST` (export folder), `ATTIC_FIXTURE` (use a
-  folder library instead of Photos), `ATTIC_SCRIPT` (scripted actions; fixture
+- Overrides (debug builds; the sandbox can't read other folders): `ATTIC_HOME`, `ATTIC_BEST` (export folder), `ATTIC_FIXTURE` (use a
+  folder library instead of Photos), `ATTIC_START` (`welcome` or `demo`),
+  `ATTIC_SCRIPT` (scripted actions; fixture
   only). Steps are listed in `Sources/AtticKit/Script.swift`; `type:<keys>`
   sends keystrokes through the app's own event queue, so the real window's
   keyboard shortcuts can be tested.
-- The binary also runs as a tool:
+- The binary also runs as a tool (from `dist/` or `.build/`, not the sandboxed
+  install, except the two checks):
+  - `Attic --privacy-check` tries to reach apple.com and exits 0 if blocked;
+    `--export-check` exports a demo event inside Pictures and removes it.
+  - `Attic --bench [photos]` times the slow parts on a made-up library.
+  - `Attic --make-social <png>` draws the link preview (`docs/social.png`).
   - `Attic --make-fixture <dir>` writes the synthetic library (generated
     shapes, designed feature prints, GPS in the files).
   - `Attic --snapshot <out> <fixture>` renders every section, light and dark,
     to PNG.
   - `Attic --make-icon <png>` draws the icon. It's drawn in code, so there's no
     binary asset.
-  - `Attic --make-demo <dir>` writes the illustrated demo library (beach,
-    mountains, city, food and a re-saved sunset, all drawn in code) used for
-    the README screenshots. `scripts/screenshots.sh` captures the real window
-    on it into `docs/screenshots/` (with `window-check.swift --save`). It needs
-    Screen Recording permission.
+  - `Attic --make-demo <dir>` writes the illustrated demo library, drawn in
+    code (`DemoArt.swift`): 3 duplicate groups, 4 retake groups with 11 to let
+    go, 3 events. The welcome page's "Try it on demo photos" opens the same
+    one in a temporary folder.
+- `scripts/screenshots.sh` regenerates every README picture from it, light and
+  dark: stills (`window-check.swift --save`) and GIFs (`scripts/walks.sh --gif`,
+  which presses real buttons, draws the pointer on afterwards and writes a GIF
+  of only what changed, under 400 KB each). Needs Screen Recording and
+  Accessibility permission.
 
 Build pieces, all of which work with just the Command Line Tools:
 - `swift build` compiles.
@@ -83,49 +102,65 @@ Build pieces, all of which work with just the Command Line Tools:
 
 ## How to verify
 
-`./check.sh` runs these steps:
+`./check.sh` runs these steps, the independent ones at the same time:
 1. `AtticCoreTests`: grouping, ranking, events, naming and state.
 2. `AtticKitTests`: every flow through `AppModel` on the fixture (confirm,
-   delete everything in a group, undo, relaunch memory, one-batch delete,
-   cancelling Photos' prompt, export keeping GPS but not the camera,
-   re-export, rename moving the folder), plus real Vision on a synthetic image.
+   mark all, delete everything in a group, undo, relaunch memory, one-batch
+   delete, cancelling Photos' prompt, welcome before access, the demo never
+   touching your library, export keeping GPS but not the camera, re-export,
+   rename moving the folder), the contrast of every text colour, plus real
+   Vision on a synthetic image.
 3. Builds the bundle and renders 7 snapshots.
 4. **The real window** (`scripts/window-check.swift`): opens the app in the
-   background (it never takes the keyboard) on the fixture with scripted
-   actions (for example `section:marked,confirm-all,delete`), captures the
-   window, and fails if it drew blank. A blank window scores about 100 colours
-   from edge shading; a drawn one 800 or more. The threshold is 300. With
-   `--expect`/`--reject` it also reads the window's text with Vision, on-device:
-   the demo library's first section on launch must show its 1 duplicate group.
-   It needs Screen Recording permission for the terminal, and without it the
-   check says it was skipped.
-5. **e2e walks** (`scripts/e2e.swift`, about 10 s): each walk opens Attic in the
-   background on a fresh copy of the demo library and uses it through the
-   accessibility API, as VoiceOver would: it presses buttons, selects sidebar
-   rows, chooses menu items, types into the rename field and reads the text
-   back, waiting for each expectation rather than sleeping. Keyboard shortcuts
-   go through `type:`. It never moves the mouse or takes the keyboard. Walks:
-   `first-launch`, `duplicates-by-clicks` (keep/delete pills, mark, keep all,
-   skip, each undone from Edit ▸ Undo, banner dismiss), `keyboard` (j, a,
-   space, return after a section switch), `retakes-marked-delete` (not
-   retakes, mark, keep instead, the one-batch delete), `best-of-export-rename-skip`
-   (pick, export with files on disk, rename, skip, the filter, reopen) and
-   `menus-and-rescan` (Go ▸ each section, File ▸ Rescan keeping decisions).
-   Run one: `swift scripts/e2e.swift dist/Attic.app keyboard`. Needs
+   background (it never takes the keyboard) with scripted actions, captures
+   the window, and fails if it drew blank. A blank window scores about 100
+   colours from edge shading; a drawn one 800 or more. The threshold is 300.
+   With `--expect`/`--reject` it also reads the window's text with Vision,
+   on-device. It needs Screen Recording permission for the terminal, and
+   without it the check says it was skipped.
+5. **Privacy** (`scripts/privacy-check.sh`): `dist/AtticCheck.app` is the same
+   code in the release's sandbox under its own id. It must have no network
+   entitlement, must be refused a connection the unsandboxed build gets, and
+   must still export to Pictures.
+6. **e2e walks** (`scripts/walks.sh`, about 8 s in three lanes): each walk
+   opens Attic in the background on a fresh copy of the demo library and uses
+   it through the accessibility API, as VoiceOver would: it presses buttons,
+   selects sidebar rows, chooses menu items, types into the rename field and
+   reads the text back, waiting for each expectation rather than sleeping.
+   Keyboard shortcuts go through `type:`. It never moves the mouse or takes
+   the keyboard. Walks: `welcome`, `first-launch`, `duplicates-by-clicks`,
+   `mark-all`, `look-closer` (the photo viewer and the shortcuts list),
+   `keyboard`, `retakes-marked-delete`, `best-of-export-rename-skip` and
+   `menus-and-rescan`. Run one: `scripts/walks.sh keyboard`. Needs
    Accessibility permission for the terminal; without it, it says it was
    skipped.
-6. **Public-safety scan** (`scripts/public-check.sh`): fails if a tracked file
-   or any commit contains a pattern from the git-ignored `.public-denylist`
+7. **Public-safety scan** (`scripts/public-check.sh`): fails if a file
+   (ignored ones aside) or any commit contains a pattern from the git-ignored `.public-denylist`
    (one regex per line). With no denylist, it says it was skipped.
 
 Tests are named for the rule they hold. Views are thin: every button calls an
 `AppModel` method, and the tests call those same methods.
 
 What `check.sh` can't cover: real mouse clicks and drags (the walks press
-controls through accessibility instead); the zoom sheet, opened by a tap with
-no accessibility action; "Name places with Apple Maps" (never pressed, it
-would send locations to Apple); the Photos-access-denied page; and the PhotoKit calls themselves (access, delete, iCloud
-originals). Check those by hand after `./deploy.sh`, and read `last-run.json`.
+controls through accessibility instead); "Name places with Apple Maps" (never
+pressed, it would send locations to Apple); the Photos-access-denied page;
+moving 0.1.4's decisions into the sandbox (tried on a throwaway app on
+2026-12-20: they moved, and survived an update); and the PhotoKit calls
+themselves (access, delete, iCloud originals). Check those by hand after
+`./deploy.sh`, and read `last-run.json`.
+
+## The look
+
+Two looks that follow the Mac, chosen by the owner from three directions on
+2026-12-20 (`Theme.swift`):
+- **Darkroom** (dark): neutral charcoal, only the keeper stays lit, coral for
+  the one big action.
+- **Daylight** (light): white and sea blue, the keeper framed in blue.
+- Both: equal-size photos, the reason as each group's headline, one accent
+  button per page ("Mark all 11"), keys behind the keyboard button.
+
+"Mark all" takes every suggestion in the section as one ⌘Z. It leaves out
+retakes whose dates disagree, which look alike but may be two occasions.
 
 ## How it decides
 
@@ -148,24 +183,19 @@ live in `Grouping.Tuning`, with notes.
   were all decided isn't shown again. When a new shot joins, the old ones show
   as "kept before". Skip is for this session only.
 
-## Measured (2026-10-03, Apple M4)
+## Measured (2026-12-20, Apple M4)
 
-- Grouping on synthetic libraries (768-number prints, bursts of retakes, 3%
-  copies; no real photos): 5k photos 0.06 s, 20k 0.67 s, 50k 3.9 s. Events:
-  0.05 s, 0.18 s, 0.45 s.
-- Vision: about 13 ms per photo at 512 px, one at a time. The analyzer runs six
-  at once, and the cache means only new or edited photos are looked at again.
-  How long PhotoKit takes to hand over previews isn't measured (that needs a
-  real library).
-- The app: 3.0 MB with symbols (v0.1.3), about 1.9 MB stripped (from v0.1.4).
+- `Attic --bench` (made-up photos, release build), 5k / 20k photos: every
+  look-alike 25 / 343 ms, one decision saved and redrawn 31 / 134 ms, cache
+  read back 73 / 293 ms, cache 22 / 89 MB.
+- Vision: 9 to 12 ms per photo, six at once. Only new or edited photos are
+  looked at again.
+- A real first scan (0.1.4, counts only): 1,472 photos looked at and 3 with no
+  preview, 11.3 s including launch.
 
 ## Known gaps
 
 Measured or confirmed, deliberately not fixed yet:
-- **Every decision rebuilds the whole grouping on the main thread** (`record`
-  and `undo` call `rebuild`). From the numbers above, that's about 0.85 s per
-  click at 20k photos and about 4.3 s at 50k. The fix is to keep the near pairs
-  from the scan and only re-filter on a decision.
 - **No live library updates.** Photos added or deleted in Photos while Attic
   is open show up only after Rescan (⌘R); there's no PhotoKit change observer.
 - **Thresholds come from one ~650-photo library.** Larger or very different
@@ -202,7 +232,8 @@ Measured or confirmed, deliberately not fixed yet:
 - Developer ID signing and notarization. It needs an Apple Developer Program
   membership; `notarytool` and `stapler` are already in the Command Line Tools.
 - Intel (x86_64) builds. A universal binary needs Xcode's build system.
-- Homebrew cask, `.pkg` installer, auto-update.
+- Homebrew cask, `.pkg` installer, auto-update. (Attic can't update itself:
+  the sandbox has no network, on purpose.)
 - A local model tie-breaker: tried in the prototype, slow, and it never changed
   a keeper.
 - Videos and Live Photo motion.
@@ -261,3 +292,12 @@ Measured or confirmed, deliberately not fixed yet:
 - **`build-app.sh` used to hide compile errors** (swift build prints them to
   stdout) and left the previous `dist/Attic.app` in place, so a broken build
   looked like a running one. It now prints the errors and exits 1.
+- **A remembered "no windows" meant no window at all.** macOS stored it for the
+  app's id, and every later launch came up with nothing on screen. `AtticApp`
+  sets `ApplePersistenceIgnoreState`, and it's a single `Window`.
+- **Inside the sandbox, home is a container** and `~/Pictures` is a link in it.
+  Show people `exportFolder`, which resolves the link.
+- **A sandboxed launch of the real id moves the real decisions.** Tests use
+  `AtticCheck.app`, and the migration file never goes into it.
+- **The system greys sidebar text to about 2:1 when the app isn't in front.**
+  `SidebarRow` sets its own colours.

@@ -21,8 +21,8 @@ public enum Similarity {
 
     public static func hamming(_ a: UInt64, _ b: UInt64) -> Int { (a ^ b).nonzeroBitCount }
 
-    /// Every pair (i < j) closer than `limit`. Blocked matrix multiply, so a
-    /// 10k-photo library is seconds, not minutes, and memory stays at one block.
+    /// Every pair (i < j) closer than `limit`, in order. Blocked matrix multiply
+    /// across the CPU's cores; memory stays at one block per core.
     public static func nearPairs(_ prints: [[Float]], limit: Float) -> [(Int, Int, Float)] {
         let n = prints.count
         guard n > 1, let dim = prints.first?.count, dim > 0,
@@ -31,25 +31,40 @@ public enum Similarity {
         var transposed = [Float](repeating: 0, count: n * dim)  // dim x n
         vDSP_mtrans(flat, 1, &transposed, 1, vDSP_Length(dim), vDSP_Length(n))
         let minDot = 1 - limit * limit / 2               // d < limit  <=>  dot > minDot
-        var out: [(Int, Int, Float)] = []
         let block = 256
-        var start = 0
-        while start < n {
-            let rows = min(block, n - start)
-            var dots = [Float](repeating: 0, count: rows * n)
-            flat.withUnsafeBufferPointer { f in
-                vDSP_mmul(f.baseAddress! + start * dim, 1, transposed, 1, &dots, 1,
-                          vDSP_Length(rows), vDSP_Length(n), vDSP_Length(dim))
-            }
-            for r in 0..<rows {
-                let i = start + r
-                for j in (i + 1)..<n where dots[r * n + j] > minDot {
-                    out.append((i, j, max(0, 2 - 2 * dots[r * n + j]).squareRoot()))
+        let blocks = (n + block - 1) / block
+        var found = [[(Int, Int, Float)]](repeating: [], count: blocks)
+        flat.withUnsafeBufferPointer { f in
+            transposed.withUnsafeBufferPointer { t in
+                found.withUnsafeMutableBufferPointer { out in
+                    // Each block writes only its own slot.
+                    nonisolated(unsafe) let (f, t, out) = (f, t, out)
+                    DispatchQueue.concurrentPerform(iterations: blocks) { b in
+                        let start = b * block
+                        let rows = min(block, n - start)
+                        var near: [(Int, Int, Float)] = []
+                        let dots = [Float](unsafeUninitializedCapacity: rows * n) { d, count in
+                            vDSP_mmul(f.baseAddress! + start * dim, 1, t.baseAddress!, 1, d.baseAddress!, 1,
+                                      vDSP_Length(rows), vDSP_Length(n), vDSP_Length(dim))
+                            count = rows * n
+                        }
+                        dots.withUnsafeBufferPointer { d in
+                            for r in 0..<rows {
+                                let i = start + r
+                                var j = i + 1
+                                while j < n {
+                                    let dot = d[r * n + j]
+                                    if dot > minDot { near.append((i, j, max(0, 2 - 2 * dot).squareRoot())) }
+                                    j += 1
+                                }
+                            }
+                        }
+                        out[b] = near
+                    }
                 }
             }
-            start += rows
         }
-        return out
+        return found.flatMap { $0 }
     }
 }
 

@@ -1,3 +1,4 @@
+import AppKit
 import AtticCore
 import SwiftUI
 
@@ -17,9 +18,9 @@ struct BestOfContent: View {
 
     var body: some View {
         Group {
-            if lazy { LazyVStack(alignment: .leading, spacing: 0) { rows } } else { VStack(alignment: .leading, spacing: 0) { rows } }
+            if lazy { LazyVStack(alignment: .leading, spacing: 34) { rows } } else { VStack(alignment: .leading, spacing: 34) { rows } }
         }
-        .padding(.horizontal, 24).padding(.bottom, 60)
+        .padding(.horizontal, 30).padding(.bottom, 60)
     }
 
     @ViewBuilder var rows: some View {
@@ -27,7 +28,7 @@ struct BestOfContent: View {
         let evs = model.visibleEvents(model.eventFilter)
         if evs.isEmpty {
             Text(model.eventFilter == .todo ? "Every event is exported or skipped." : "Nothing here yet.")
-                .font(Theme.second).foregroundStyle(Theme.muted).padding(.vertical, 40)
+                .font(Theme.second).foregroundStyle(Theme.muted).padding(.vertical, 20)
         }
         ForEach(evs) { e in EventCard(event: e, model: model) }
     }
@@ -36,9 +37,10 @@ struct BestOfContent: View {
         let exported = model.events.filter { model.status($0) == .exported }
         let files = exported.reduce(0) { $0 + (model.state.best[$1.id]?.files.count ?? 0) }
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 18) {
+            HStack(alignment: .firstTextBaseline, spacing: 14) {
                 Text("Best of").font(Theme.title).foregroundStyle(Theme.ink)
-                Text("\(plural(model.visibleEvents(.todo).count, "event")) to do · \(exported.count) exported · \(plural(files, "photo")) in \(model.exporter.root.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))")
+                Text("\(plural(model.visibleEvents(.todo).count, "event")) to do · \(exported.count) exported · \(plural(files, "photo")) in \(model.exporter.root.lastPathComponent)")
+                    .help(model.exporter.root.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
                     .font(Theme.second).foregroundStyle(Theme.muted).monospacedDigit()
                 Spacer()
                 Picker("Show", selection: $model.eventFilter) {
@@ -53,9 +55,9 @@ struct BestOfContent: View {
                 Text("Name places with Apple Maps").font(Theme.second).foregroundStyle(Theme.ink)
                 + Text("  sends each event's approximate location to Apple").font(Theme.caption).foregroundStyle(Theme.muted)
             }
-            .toggleStyle(.switch).controlSize(.small)
+            .toggleStyle(.switch).controlSize(.small).tint(Theme.accent)
         }
-        .padding(.vertical, 16)
+        .padding(.top, 14)
     }
 }
 
@@ -71,7 +73,7 @@ struct EventCard: View {
         let st = model.status(event)
         let on = model.picked(event)
         let busy = model.working.contains(event.id)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 if editing {
                     TextField("Event name", text: $draft)
@@ -87,34 +89,40 @@ struct EventCard: View {
                         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1).offset(y: 2) }
                 }
                 Text(meta).font(Theme.caption).foregroundStyle(Theme.muted)
+                Spacer(minLength: 8)
+                if st != .skipped { actions(st, on, busy) }
             }
             if st == .skipped {
                 HStack { Text("Skipped").font(Theme.second).foregroundStyle(Theme.muted)
-                    Button("Reopen") { model.reopenEvent(event) }.buttonStyle(.plain).foregroundStyle(Theme.gold) }
+                    Button("Reopen") { model.reopenEvent(event) }.buttonStyle(.plain).foregroundStyle(Theme.accent) }
             } else {
                 if st == .exported, let b = model.state.best[event.id], let f = b.folder {
                     Text("Exported \(b.files.count) to \(f)").font(Theme.second).foregroundStyle(Theme.muted)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8, alignment: .top)], alignment: .leading, spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 134, maximum: 190), spacing: 16, alignment: .top)], alignment: .leading, spacing: 18) {
                     ForEach(Array((more ? event.candidates : Array(event.candidates.prefix(6))).enumerated()), id: \.element.id) { i, p in
                         pick(p, i, on.contains(p.id))
                     }
                 }
-                HStack(spacing: 10) {
-                    Button(busy ? "Exporting…" : st == .exported ? "Update export · \(on.count)" : "Export \(on.count) to best-of") {
-                        Task { await model.export(event) }
-                    }
-                    .buttonStyle(ActionButton(kind: .primary)).disabled(on.isEmpty || busy)
-                    if st == .todo { Button("Skip event") { model.skipEvent(event) }.buttonStyle(ActionButton()) }
-                    if event.candidates.count > 6 {
-                        Button(more ? "Show fewer" : "Show \(event.candidates.count - 6) more") { more.toggle() }
-                            .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.gold)
-                    }
+                if event.candidates.count > 6 {
+                    Button(more ? "Show fewer" : "Show \(event.candidates.count - 6) more") { more.toggle() }
+                        .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
                 }
             }
         }
-        .padding(.vertical, 18)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    func actions(_ st: BestEvent.Status, _ on: Set<String>, _ busy: Bool) -> some View {
+        HStack(spacing: 8) {
+            if st == .todo { Button("Skip event") { model.skipEvent(event) }.buttonStyle(ActionButton()) }
+            if let folder = model.exportFolder(event) {
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }.buttonStyle(ActionButton())
+            }
+            Button(busy ? "Exporting…" : st == .exported ? "Update export · \(on.count)" : "Export \(on.count) to best-of") {
+                Task { await model.export(event) }
+            }
+            .buttonStyle(ActionButton(kind: .primary)).disabled(on.isEmpty || busy)
+        }
     }
 
     var meta: String {
@@ -130,19 +138,18 @@ struct EventCard: View {
 
     func pick(_ p: Photo, _ i: Int, _ on: Bool) -> some View {
         Button { model.togglePick(event, p.id) } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Thumb(id: p.id).clipShape(RoundedRectangle(cornerRadius: 5))
-                    .opacity(on ? 1 : 0.55)
-                HStack {
-                    Text(p.asset.date.formatted(.dateTime.day().month(.abbreviated)) + (p.asset.favorite ? " · ♥" : ""))
-                    Spacer()
-                    if on { Text("✓").fontWeight(.semibold).foregroundStyle(Theme.gold) }
+            VStack(alignment: .leading, spacing: 10) {
+                Thumb(id: p.id)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.photoRadius, style: .continuous))
+                    .modifier(Lit(on: on))
+                HStack(spacing: 5) {
+                    if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.keep) }
+                    Text(p.asset.date.formatted(.dateTime.day().month(.abbreviated)))
+                        .fontWeight(on ? .semibold : .regular).foregroundStyle(on ? Theme.keep : Theme.muted)
+                    if p.asset.favorite { Image(systemName: "heart.fill").font(.system(size: 11)).foregroundStyle(Theme.accent).accessibilityLabel("Favourite") }
                 }
-                .font(Theme.caption).foregroundStyle(Theme.muted).padding(.horizontal, 2)
+                .font(Theme.caption)
             }
-            .padding(3)
-            .background(RoundedRectangle(cornerRadius: 7).fill(on ? Theme.goldSoft : .clear))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(on ? Theme.gold : .clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Photo \(i + 1), \(on ? "picked" : "not picked")")

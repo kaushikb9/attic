@@ -2,7 +2,7 @@
 // its window, and fail if it drew blank or its text is not what's expected.
 // Needs Screen Recording permission for the terminal; without it, says so and
 // exits 0 (skipped, not passed).
-//   swift scripts/window-check.swift <Attic.app> <fixture dir> <script> [--expect <text>]... [--reject <text>]... [--save <png>] [--save-plain <png>]
+//   swift scripts/window-check.swift <Attic.app> <fixture dir> <script> [--expect <text>]... [--reject <text>]... [--save <png>] [--save-plain <png>] [--start welcome|demo]
 // --expect/--reject match the window's text as Vision reads it, on-device.
 // The app is launched in the background: a launch that takes the keyboard
 // turns whatever the person at the Mac is typing into Attic shortcuts
@@ -13,13 +13,14 @@ import Foundation
 import Vision
 
 var args = Array(CommandLine.arguments.dropFirst())
-var expect: [String] = [], reject: [String] = [], save: String?, plain = false
+var expect: [String] = [], reject: [String] = [], save: String?, plain = false, start: String?
 while let i = args.firstIndex(where: { $0.hasPrefix("--") }), args.count > i + 1 {
     let (flag, value) = (args[i], args[i + 1])
     switch flag {
     case "--expect": expect.append(value)
     case "--reject": reject.append(value)
     case "--save": save = value
+    case "--start": start = value  // welcome or demo, instead of the fixture
     case "--save-plain": save = value; plain = true  // no shadow (showcase/)
     default: print("window-check: unknown option \(flag)"); exit(2)
     }
@@ -37,6 +38,7 @@ config.activates = false
 config.createsNewApplicationInstance = true
 config.addsToRecentItems = false
 config.environment = ["ATTIC_FIXTURE": fixture, "ATTIC_HOME": home.path, "ATTIC_SCRIPT": script]
+if let start { config.environment["ATTIC_START"] = start }
 var launched: NSRunningApplication?
 var launchError: Error?
 let opened = DispatchSemaphore(value: 0)

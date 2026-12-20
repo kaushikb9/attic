@@ -150,12 +150,111 @@ struct Harness {
     }
 }
 
+@MainActor @Suite struct MarkAll {
+    /// The illustrated demo: 3 duplicate groups, 4 retake groups.
+    func demo() async throws -> AppModel {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("attic-test-\(UUID().uuidString)")
+        let m = AppModel(source: FolderSource(dir: try Demo.make(at: dir)), store: StateStore(url: dir.appendingPathComponent("state.json")),
+                         analyzer: Analyzer(cacheURL: nil), exporter: Exporter(root: dir.appendingPathComponent("best-of")))
+        await m.start()
+        return m
+    }
+
+    @Test func takesEverySuggestionAndOneUndoBringsThemAllBack() async throws {
+        let m = try await demo()
+        #expect(m.visibleGroups(.retakes).count == 4)
+        m.confirmAll(.retakes)
+        #expect(m.visibleGroups(.retakes).isEmpty)
+        #expect(m.marked.count == 11)
+        #expect(m.visibleGroups(.duplicates).count == 3)  // only the section you are in
+        m.undo()
+        #expect(m.visibleGroups(.retakes).count == 4)
+        #expect(m.marked.isEmpty)
+    }
+
+    @Test func followsYourOwnChangesAndSkipsGroupsYouAreKeepingWhole() async throws {
+        let m = try await demo()
+        let g = m.visibleGroups(.retakes)[0], other = g.photos.first { $0.id != g.keeper }!
+        m.toggle(g, other.id)
+        for p in m.visibleGroups(.retakes)[1].photos where p.id != m.visibleGroups(.retakes)[1].keeper { m.toggle(m.visibleGroups(.retakes)[1], p.id) }
+        #expect(m.clear(.retakes).count == 3)
+        m.confirmAll(.retakes)
+        #expect(!m.marked.contains { $0.id == other.id })
+        #expect(m.visibleGroups(.retakes).count == 1)
+    }
+
+    @Test func leavesLookAlikesFromDifferentDaysForYou() async throws {
+        let h = try await Harness()
+        let g = h.model.visibleGroups(.retakes)[0]
+        #expect(h.model.clear(.retakes).contains { $0.id == g.id } == !g.datesDisagree)
+    }
+}
+
+@MainActor @Suite struct FirstLaunch {
+    @Test func theWelcomePageComesBeforeMacOSAsksForYourPhotos() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("attic-test-\(UUID().uuidString)")
+        let source = FolderSource(dir: try Fixture.make(at: dir)); source.asked = false
+        let m = AppModel(source: source, store: StateStore(url: dir.appendingPathComponent("state.json")),
+                         analyzer: Analyzer(cacheURL: nil), exporter: Exporter(root: dir))
+        await m.start()
+        #expect(m.phase == .welcome)
+        #expect(m.photos.isEmpty)
+        await m.begin()
+        #expect(m.phase == .ready)
+    }
+
+    @Test func theDemoNeverTouchesYourLibraryOrDecisions() async throws {
+        let h = try await Harness()
+        let s = Session(h.model)
+        s.tryDemo()
+        #expect(s.isDemo)
+        await s.model.start()
+        s.model.confirmAll(.retakes)
+        await s.model.deleteMarked()
+        #expect(h.source.deleteCalls.isEmpty)
+        #expect(h.model.state.decisions.isEmpty)
+    }
+}
+
+@Suite struct Look {
+    /// WCAG contrast, 1 to 21.
+    func contrast(_ a: UInt32, _ b: UInt32) -> Double {
+        func lum(_ c: UInt32) -> Double {
+            let v = [16, 8, 0].map { (s: Int) -> Double in
+                let x = Double((c >> UInt32(s)) & 0xFF) / 255
+                return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+        }
+        let (x, y) = (lum(a), lum(b))
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
+    @Test func everyTextColourReadsOnEverySurfaceInBothLooks() {
+        let on: [(String, Theme.Pair, [Theme.Pair])] = [
+            ("ink", Theme.inkHex, [Theme.bgHex, Theme.sideHex, Theme.cardHex, Theme.softHex]),
+            ("muted", Theme.mutedHex, [Theme.bgHex, Theme.sideHex, Theme.softHex]),
+            ("keep", Theme.keepHex, [Theme.bgHex]),
+            ("accent", Theme.accentHex, [Theme.bgHex, Theme.sideHex]),
+            ("delete", Theme.delHex, [Theme.bgHex]),
+            ("on accent", Theme.onAccentHex, [Theme.accentHex]),
+            ("on danger", Theme.bgHex, [Theme.delHex]),
+        ]
+        for (name, text, surfaces) in on {
+            for s in surfaces {
+                #expect(contrast(text.0, s.0) >= 4.5, "\(name), light")
+                #expect(contrast(text.1, s.1) >= 4.5, "\(name), dark")
+            }
+        }
+    }
+}
+
 @MainActor @Suite struct BestOfFlows {
     @Test func exportWritesOnlyTheTickedPhotosKeepingGPSButNotTheCamera() async throws {
         let h = try await Harness()
         let e = h.model.events[0]
         await h.model.export(e)
-        #expect(h.model.message == nil)
+        #expect(h.model.message?.hasPrefix("Exported 3 photos to best-of") == true)
         let files = h.files()
         #expect(files.count == 3)
         for f in files {

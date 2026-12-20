@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-label="First launch: click Done on the warning, then open System Settings, Privacy and Security, scroll down to Security and click Open Anyway next to Attic.">
+<style>
+  .page{fill:#eef4f8}.win{fill:#fff;stroke:#d5dee5}.t{fill:#10202c;font:600 16px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  .s{fill:#566672;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  .n{fill:#0a6699;font:700 16px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  .b{fill:#fff;stroke:#d5dee5}.go{fill:#0a6699}.gt{fill:#fff;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  .bt{fill:#10202c;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.m{text-anchor:middle}
+  @media (prefers-color-scheme:dark){.page{fill:#232327}.win{fill:#1a1a1d;stroke:#45454c}.t,.bt{fill:#f4f2ee}.s{fill:#a5a3a0}.n{fill:#ff8468}.b{fill:#2a2a2f;stroke:#45454c}.go{fill:#ff8468}.gt{fill:#2a0f08}}
+</style>
+<rect class="page" width="960" height="300" rx="14"/>
+<text class="n" x="32" y="42">1  The warning: click Done</text>
+<rect class="win" x="32" y="62" width="330" height="206" rx="14"/>
+<text class="t m" x="197" y="104">“Attic” Not Opened</text>
+<text class="s m" x="197" y="134">Apple could not verify “Attic”</text><text class="s m" x="197" y="154">is free of malware…</text>
+<rect class="go" x="56" y="184" width="282" height="32" rx="8"/><text class="gt m" x="197" y="205">Done</text>
+<rect class="b" x="56" y="224" width="282" height="32" rx="8"/><text class="bt m" x="197" y="245">Move to Trash</text>
+<text class="n" x="398" y="42">2  System Settings › Privacy &amp; Security: click Open Anyway</text>
+<rect class="win" x="398" y="62" width="530" height="206" rx="14"/>
+<text class="s" x="424" y="98">Scroll down to</text><text class="t" x="424" y="122">Security</text>
+<rect class="b" x="424" y="142" width="478" height="94" rx="10"/>
+<text class="t" x="444" y="180">“Attic” was blocked</text><text class="s" x="444" y="204">to protect your Mac.</text>
+<rect class="go" x="754" y="172" width="128" height="34" rx="8"/><text class="gt m" x="818" y="194">Open Anyway</text>
+</svg>

@@ -12,6 +12,8 @@ public struct DeleteCancelled: Error {}
 /// Where photos come from. PhotoKit in the app; a folder of images in tests
 /// and snapshots, so no test ever touches the real library.
 public protocol PhotoSource: AnyObject, Sendable {
+    /// Whether macOS has already put the photo access question to you.
+    var asked: Bool { get }
     func requestAccess() async -> Access
     func loadAssets() async -> [Asset]
     /// Only what is already on this Mac unless `allowNetwork`.
@@ -30,6 +32,8 @@ public final class PhotoKitSource: PhotoSource, @unchecked Sendable {
     private let lock = NSLock()
 
     public init() {}
+
+    public var asked: Bool { PHPhotoLibrary.authorizationStatus(for: .readWrite) != .notDetermined }
 
     public func requestAccess() async -> Access {
         let s = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
@@ -128,6 +132,7 @@ public final class PhotoKitSource: PhotoSource, @unchecked Sendable {
 public final class FolderSource: PhotoSource, @unchecked Sendable {
     public let dir: URL
     public var access: Access = .granted
+    public var asked = true
     public private(set) var deleteCalls: [[String]] = []
     public var cancelNextDelete = false
 

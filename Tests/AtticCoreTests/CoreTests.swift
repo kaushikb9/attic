@@ -46,6 +46,13 @@ func photo(_ id: String, _ angle: Double, at: TimeInterval = 0, w: Int = 4032, h
         #expect(exact.count == 300)
     }
 
+    @Test func nearPairsComeBackInOrderHoweverTheCoresFinish() {
+        let prints = (0..<900).map { vec(Double($0 % 300) * 0.02) }
+        let pairs = Similarity.nearPairs(prints, limit: 0.05)
+        #expect(pairs.map { [$0.0, $0.1] } == pairs.map { [$0.0, $0.1] }.sorted { $0.lexicographicallyPrecedes($1) })
+        #expect(pairs.allSatisfy { $0.0 < $0.1 })
+    }
+
     @Test func aChainOfLookalikesDoesNotCollapseIntoOneGroup() {
         let prints = (0..<10).map { vec(Double($0) * 0.12) }
         let pairs = Similarity.nearPairs(prints, limit: 0.5)
@@ -53,6 +60,52 @@ func photo(_ id: String, _ angle: Double, at: TimeInterval = 0, w: Int = 4032, h
         let groups = Clustering.averageLinkage(n: 10, edges: pairs, cut: 0.45, spread: 0.72, distance: d)
         #expect(groups.count > 1)
         for g in groups { for i in g { for j in g { #expect(d(i, j) < 0.72) } } }
+    }
+}
+
+// MARK: the library (pairs found once, decisions filter them)
+
+@Suite struct LibraryRules {
+    func shape(_ r: Grouping.Result) -> [String] {
+        (r.duplicates + r.retakes).map { "\($0.id) \($0.photos.map(\.id)) keep \($0.keeper)" }.sorted()
+    }
+    // Forty scenes, three shots each, with a copy here and there.
+    let photos: [Photo] = (0..<120).map { (i: Int) -> Photo in
+        let angle = Double(i / 3) * 0.9 + Double(i % 3) * 0.1
+        let sharp = Double(50 + (i * 7) % 90)
+        return photo("P\(i)", angle, at: Double(i) * 40, hash: UInt64(i / 3), sharp: sharp)
+    }
+
+    @Test func aDecisionGroupsTheSameAsStartingOverWithoutThePhoto() {
+        let lib = Library(photos)
+        for marked in [["P1"], ["P0", "P4", "P77"], Array(photos.prefix(50)).map(\.id)] as [[String]] {
+            var s = AtticState()
+            for id in marked { s.decisions[id] = Decision(.delete, .confirm) }
+            let fresh = photos.filter { !marked.contains($0.id) }
+            #expect(shape(Grouping.build(lib, state: s)) == shape(Grouping.build(fresh, state: s)))
+        }
+    }
+
+    @Test func removingDeletedPhotosLeavesTheSameGroupsAsAFreshScan() {
+        var lib = Library(photos)
+        let gone: Set<String> = ["P0", "P5", "P6", "P7", "P119"]
+        lib.remove(gone)
+        let fresh = Library(photos.filter { !gone.contains($0.id) })
+        #expect(lib.photos == fresh.photos)
+        #expect(lib.pairs.map { [$0.0, $0.1] } == fresh.pairs.map { [$0.0, $0.1] })
+    }
+}
+
+@Suite struct FeatureStorage {
+    @Test func aPrintSurvivesSavingExactly() throws {
+        let f = photo("A", 0.3, faces: 2, faceMin: 0.4, labels: ["beach": 0.7]).features
+        #expect(try JSONDecoder().decode(Features.self, from: JSONEncoder().encode(f)) == f)
+    }
+
+    @Test func cachesFromOlderVersionsStillRead() throws {
+        let old = #"{"print":[0.6,0.8],"dhash":7,"faces":0,"utility":false,"sharpness":10,"clipped":0.1,"labels":{}}"#
+        let f = try JSONDecoder().decode(Features.self, from: Data(old.utf8))
+        #expect(f.print == [0.6, 0.8] && f.faceMin == nil)
     }
 }
 

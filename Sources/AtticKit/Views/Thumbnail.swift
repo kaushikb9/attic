@@ -57,8 +57,10 @@ struct Zoomed: View {
 
     var body: some View {
         ZStack {
-            Theme.bg
-            if let image { Image(nsImage: image).resizable().scaledToFit() } else { ProgressView() }
+            if let image {
+                Image(nsImage: image).resizable().scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.photoRadius, style: .continuous))
+            } else { ProgressView() }
         }
         .task(id: id) { image = await store.store.load(id, 1600) }
     }

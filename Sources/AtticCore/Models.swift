@@ -58,6 +58,51 @@ public struct Features: Codable, Hashable, Sendable {
     }
 }
 
+/// The print is stored as raw bytes: a third of the size of written-out
+/// numbers. Older caches and the fixtures hold numbers; both still read.
+extension Features {
+    enum CodingKeys: String, CodingKey {
+        case print, dhash, faces, faceMin, faceMean, aesthetic, utility, sharpness, clipped, labels
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let bytes = try? c.decode(Data.self, forKey: .print) {
+            guard bytes.count % 4 == 0 else {
+                throw DecodingError.dataCorruptedError(forKey: .print, in: c, debugDescription: "\(bytes.count) bytes is not a list of 32-bit numbers")
+            }
+            print = [Float](unsafeUninitializedCapacity: bytes.count / 4) { out, n in
+                n = bytes.copyBytes(to: out) / 4
+            }
+        } else {
+            print = try c.decode([Float].self, forKey: .print)
+        }
+        dhash = try c.decode(UInt64.self, forKey: .dhash)
+        faces = try c.decode(Int.self, forKey: .faces)
+        faceMin = try c.decodeIfPresent(Double.self, forKey: .faceMin)
+        faceMean = try c.decodeIfPresent(Double.self, forKey: .faceMean)
+        aesthetic = try c.decodeIfPresent(Double.self, forKey: .aesthetic)
+        utility = try c.decode(Bool.self, forKey: .utility)
+        sharpness = try c.decode(Double.self, forKey: .sharpness)
+        clipped = try c.decode(Double.self, forKey: .clipped)
+        labels = try c.decode([String: Double].self, forKey: .labels)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(print.withUnsafeBytes { Data($0) }, forKey: .print)
+        try c.encode(dhash, forKey: .dhash)
+        try c.encode(faces, forKey: .faces)
+        try c.encodeIfPresent(faceMin, forKey: .faceMin)
+        try c.encodeIfPresent(faceMean, forKey: .faceMean)
+        try c.encodeIfPresent(aesthetic, forKey: .aesthetic)
+        try c.encode(utility, forKey: .utility)
+        try c.encode(sharpness, forKey: .sharpness)
+        try c.encode(clipped, forKey: .clipped)
+        try c.encode(labels, forKey: .labels)
+    }
+}
+
 public struct Photo: Hashable, Sendable, Identifiable {
     public let asset: Asset
     public let features: Features
