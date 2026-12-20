@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 import ImageIO
 
-// Demo GIFs of the real app on the drawn demo library. The walk presses real
+// Demo GIFs of the real app on the demo library. The walk presses real
 // buttons; the pointer is drawn on afterwards, so nobody's mouse is taken.
 // Written by hand because ImageIO stores every frame whole: here a frame is
 // only the rectangle that changed, which makes the files about 10x smaller.
@@ -214,15 +214,15 @@ final class Film {
     }
 }
 
-/// docs/demo/<film>-<look>.gif, light and dark.
-func record(to dir: URL) throws {
+/// docs/demo/<film>-<look>.gif.
+func record(to dir: URL, looks: [String]) throws {
     try fm.createDirectory(at: dir, withIntermediateDirectories: true)
     let films: [(String, String, (Film) throws -> Void)] = [
         ("retakes", "retakes", { f in
-            try f.press("Look closer at shot 2", settled: "2 of 5", hold: 1.6)
-            try f.press("Done", settled: "4 groups, 11 photos", hold: 0.8)
-            try f.press("Mark all 11", settled: "Marked 11", hold: 1.5)
-            try f.press("Review the 11 marked", settled: "Delete 11 from Photos…", hold: 1.2)
+            try f.press("Look closer at photo 2", settled: "2 of 5", hold: 1.6)
+            try f.press("Done", settled: "4 groups left", hold: 0.8)
+            try f.press("All look right", settled: "11 photos from 4 groups", hold: 1.5)
+            try f.press("See the 11 ready to delete", settled: "Delete 11 from Photos…", hold: 1.2)
             try f.move(to: "Delete 11 from Photos…", hold: 2)
         }),
         ("best-of", "bestOf", { f in
@@ -233,7 +233,7 @@ func record(to dir: URL) throws {
         }),
     ]
     for (name, section, play) in films {
-        for look in ["light", "dark"] {
+        for look in looks {
             let w = try Walk(script: "\(look),size:1280x800,section:\(section)")
             defer { w.close() }
             Thread.sleep(forTimeInterval: 2.6)  // the scripted look and size

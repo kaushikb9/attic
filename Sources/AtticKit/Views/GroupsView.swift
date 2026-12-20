@@ -1,9 +1,12 @@
 import AtticCore
 import SwiftUI
 
-/// Duplicates and Retakes: one strip per group, keeper suggested, you decide.
-/// Keys: j/k or ↓/↑ group, ←/→ shot, space keep/delete, z look closer,
-/// return confirm, a keep all, n not retakes, s skip, ⌘Z undo.
+/// Duplicates and Retakes: one strip per group, keeper suggested, and one
+/// answer to give: "Looks right". The photos are the control: framed stays,
+/// faded goes, a click switches it. "Delete" is said in one place only, where
+/// photos really are deleted (chosen by the owner, 2026-12-20).
+/// Keys: j/k or ↓/↑ group, ←/→ photo, space switch it, z look closer,
+/// return looks right, a keep all, ⌘Z undo.
 struct GroupsView: View {
     let kind: PhotoGroup.Kind
     @Bindable var model: AppModel
@@ -26,7 +29,7 @@ struct GroupsView: View {
             // Deferred: on a section switch the new list isn't in the window yet
             // when onAppear runs, and focus fell back to the window (keys went nowhere).
             .onAppear { DispatchQueue.main.async { focused = true } }
-            .onKeyPress(characters: .init(charactersIn: "jkansz "), phases: .down) { press in
+            .onKeyPress(characters: .init(charactersIn: "jkaz "), phases: .down) { press in
                 key(press.characters, proxy: proxy)
             }
             .onKeyPress(keys: [.downArrow, .upArrow, .leftArrow, .rightArrow, .return]) { press in
@@ -58,8 +61,6 @@ struct GroupsView: View {
         case " ": if g.photos.indices.contains(shot) { model.toggle(g, g.photos[shot].id) }
         case "z": zoom = Zoom(group: g.id, index: min(shot, g.photos.count - 1)); return .handled
         case "a": model.keepAll(g)
-        case "n": if kind == .retakes { model.notRetakes(g) }
-        case "s": model.skip(g)
         default: return .ignored
         }
         current = min(current, max(model.visibleGroups(kind).count - 1, 0))
@@ -111,7 +112,7 @@ struct GroupsContent: View {
             Text(kind == .duplicates ? "No duplicates left to review." : "No retakes left to review.")
                 .font(Theme.second).foregroundStyle(Theme.muted)
             if !model.marked.isEmpty {
-                Button("Review the \(model.marked.count.formatted()) marked") { model.section = .marked }
+                Button("See the \(model.marked.count.formatted()) ready to delete") { model.section = .marked }
                     .buttonStyle(ActionButton(kind: .primary))
             }
         }
@@ -119,23 +120,26 @@ struct GroupsContent: View {
     }
 
     var header: some View {
-        let toDelete = groups.reduce(0) { $0 + $1.photos.count - model.keepSet($1).count }
         let clear = model.clear(kind)
         let n = clear.reduce(0) { $0 + $1.photos.count - model.keepSet($1).count }
-        return HStack(alignment: .center, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text(kind == .duplicates ? "Duplicates" : "Retakes").font(Theme.title).foregroundStyle(Theme.ink)
-                if !groups.isEmpty {
-                    Text("\(plural(groups.count, "group")), \(plural(toDelete, "photo")) you can let go")
-                        .font(Theme.second).foregroundStyle(Theme.muted).monospacedDigit()
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Text(kind == .duplicates ? "Duplicates" : "Retakes").font(Theme.title).foregroundStyle(Theme.ink)
+                    if !groups.isEmpty {
+                        Text("\(plural(groups.count, "group")) left").font(Theme.second).foregroundStyle(Theme.muted).monospacedDigit()
+                    }
+                }
+                Spacer(minLength: 0)
+                if !groups.isEmpty { Shortcuts() }
+                if clear.count > 1 {
+                    Button(clear.count == groups.count ? "All look right" : "\(clear.count.formatted()) clear ones look right") { model.confirmAll(kind) }
+                        .buttonStyle(ActionButton())
+                        .help("\(plural(n, "faded photo")) will wait in Ready to delete. Nothing is deleted yet, and ⌘Z brings them back.")
                 }
             }
-            Spacer(minLength: 0)
-            if !groups.isEmpty { Shortcuts(retakes: kind == .retakes) }
-            if clear.count > 1 {
-                Button(n == toDelete ? "Mark all \(n.formatted())" : "Mark \(n.formatted()) clear ones") { model.confirmAll(kind) }
-                    .buttonStyle(ActionButton(kind: .accent))
-                    .help("Takes every suggestion below. Nothing is deleted yet, and ⌘Z brings them back.")
+            if !groups.isEmpty {
+                Text("Framed photos stay, faded ones go. Click a photo to change it.").font(Theme.second).foregroundStyle(Theme.muted)
             }
         }
         .padding(.top, 14)
@@ -144,13 +148,10 @@ struct GroupsContent: View {
 
 /// The keys, one click away instead of a line of them on every page.
 struct Shortcuts: View {
-    let retakes: Bool
     @State private var open = false
 
-    var keys: [(String, String)] {
-        [("↑ ↓", "Move between groups"), ("← →", "Move between photos"), ("space", "Keep or delete the photo"), ("z", "Look closer"),
-         ("return", "Mark the group"), ("a", "Keep all")] + (retakes ? [("n", "Not retakes")] : []) + [("s", "Skip for now"), ("⌘Z", "Undo")]
-    }
+    let keys = [("↑ ↓", "Move between groups"), ("← →", "Move between photos"), ("space", "Keep it, or let it go"), ("z", "Look closer"),
+                ("return", "Looks right"), ("a", "Keep all"), ("⌘Z", "Undo")]
 
     var body: some View {
         Button { open.toggle() } label: { Image(systemName: "keyboard").font(.system(size: 16)) }
@@ -211,13 +212,10 @@ struct GroupCard: View {
                         .font(Theme.caption).foregroundStyle(Theme.muted).monospacedDigit()
                 }
                 Spacer(minLength: 8)
-                Button("Skip") { model.skip(group) }.buttonStyle(ActionButton())
-                if group.kind == .retakes { Button("Not retakes") { model.notRetakes(group) }.buttonStyle(ActionButton()) }
                 if del > 0 { Button("Keep all") { model.keepAll(group) }.buttonStyle(ActionButton()) }
-                Button(del == n ? "Mark all \(n) for deletion" : del == 0 ? "Keep all" : "Mark \(del) for deletion") {
-                    model.confirm(group)
-                }
-                .buttonStyle(ActionButton(kind: del == n ? .danger : .primary))
+                // Letting go of every copy is the one answer worth a second look.
+                Button(del == n ? "Let all \(n) go" : "Looks right") { model.confirm(group) }
+                    .buttonStyle(ActionButton(kind: del == n ? .danger : .primary))
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 148, maximum: 210), spacing: 16, alignment: .top)], alignment: .leading, spacing: 18) {
                 ForEach(Array(group.photos.enumerated()), id: \.element.id) { i, p in
@@ -229,29 +227,39 @@ struct GroupCard: View {
     }
 
     func tile(_ p: Photo, _ i: Int, _ k: Bool) -> some View {
-        let note = group.reviewed.contains(p.id) ? "Kept before" : k ? nil : group.flaws[p.id]
-        return VStack(alignment: .leading, spacing: 10) {
-            Button { zoom = Zoom(group: group.id, index: i) } label: {
+        let note = group.reviewed.contains(p.id) ? "Kept before" : k ? "Keeping"
+            : group.flaws[p.id].map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? "Letting go"
+        return VStack(alignment: .leading, spacing: 8) {
+            Button { model.toggle(group, p.id) } label: {
                 Thumb(id: p.id)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.photoRadius, style: .continuous))
                     .modifier(Lit(on: k))
+                    .overlay(alignment: .bottomTrailing) { if k { KeepBadge().padding(8) } }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Look closer at shot \(i + 1)")
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Button(k ? "Keep" : "Delete") { model.toggle(group, p.id) }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(k ? Theme.keep : Theme.del)
-                    .padding(.vertical, 3).contentShape(Rectangle())
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(focusedShot == i ? Theme.ink : .clear).frame(height: 2)
-                    }
-                    .help(k ? "Click to delete this one" : "Click to keep this one")
-                    .accessibilityLabel(k ? "Keeping shot \(i + 1). Switch to delete" : "Deleting shot \(i + 1). Switch to keep")
-                if let note { Text(note).font(Theme.caption).foregroundStyle(Theme.muted).lineLimit(1).help(note) }
+            .accessibilityLabel(k ? "Keeping photo \(i + 1). Let it go" : "Letting go of photo \(i + 1). Keep it")
+            .help(k ? "Click to let this one go" : "Click to keep this one")
+            HStack(spacing: 6) {
+                Text(note).font(.system(size: 13, weight: k ? .semibold : .regular)).foregroundStyle(k ? Theme.keep : Theme.muted)
+                    .lineLimit(1).padding(.vertical, 3)
+                    .overlay(alignment: .bottom) { Rectangle().fill(focusedShot == i ? Theme.ink : .clear).frame(height: 2) }
+                Spacer(minLength: 0)
+                Button { zoom = Zoom(group: group.id, index: i) } label: {
+                    Image(systemName: "magnifyingglass").font(.system(size: 13)).frame(width: 24, height: 24).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(Theme.muted)
+                .accessibilityLabel("Look closer at photo \(i + 1)").help("Look closer")
             }
         }
+    }
+}
+
+/// The tick on a photo that stays, so keeping isn't told by brightness alone.
+struct KeepBadge: View {
+    var body: some View {
+        Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.bg)
+            .frame(width: 24, height: 24).background(Circle().fill(Theme.keep))
+            .overlay(Circle().strokeBorder(Theme.bg, lineWidth: 1.5).padding(-1.5))   // still seen on a white plate
     }
 }
 
@@ -270,13 +278,13 @@ struct ZoomView: View {
             Zoomed(id: p.id).frame(maxWidth: .infinity, maxHeight: .infinity).padding(20)
             HStack(spacing: 10) {
                 Button { step(-1) } label: { Image(systemName: "chevron.left") }
-                    .buttonStyle(ActionButton()).disabled(index == 0).accessibilityLabel("Previous shot")
+                    .buttonStyle(ActionButton()).disabled(index == 0).accessibilityLabel("Previous photo")
                 Button { step(1) } label: { Image(systemName: "chevron.right") }
-                    .buttonStyle(ActionButton()).disabled(index == group.photos.count - 1).accessibilityLabel("Next shot")
+                    .buttonStyle(ActionButton()).disabled(index == group.photos.count - 1).accessibilityLabel("Next photo")
                 Text("\(index + 1) of \(group.photos.count)").font(Theme.second).foregroundStyle(Theme.ink).monospacedDigit()
                 Text(k ? "Keeping" : group.flaws[p.id] ?? "").font(Theme.second).foregroundStyle(Theme.muted)
                 Spacer()
-                Button(k ? "Delete this one" : "Keep this one") { model.toggle(group, p.id) }.buttonStyle(ActionButton())
+                Button(k ? "Let this one go" : "Keep this one") { model.toggle(group, p.id) }.buttonStyle(ActionButton())
                 Button("Done") { dismiss() }.buttonStyle(ActionButton(kind: .primary)).keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 20).padding(.bottom, 18)

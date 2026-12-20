@@ -5,7 +5,7 @@ import AtticKit
 // Attic --snapshot <out> <fixture>   render each section to PNG from a fixture library (no Photos access)
 // Attic --make-fixture <dir>         write the synthetic test library
 // Attic --make-icon <file.png>       render the 1024 px app icon
-// Attic --make-demo <dir>            write the illustrated demo library (README screenshots)
+// Attic --make-demo <dir>            write the demo library (README screenshots)
 // Attic --make-social <file.png>     render the repo's link preview
 // Attic --bench [photos]             time the slow parts on a made-up library (default 20000)
 // Attic --privacy-check              try to reach the internet; exit 0 if macOS blocks it

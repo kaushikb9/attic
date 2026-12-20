@@ -83,9 +83,9 @@ struct Harness {
         #expect(h.model.marked.isEmpty)
     }
 
-    @Test func skipIsOneUndoAway() async throws {
+    @Test func keepAllIsOneUndoAway() async throws {
         let h = try await Harness()
-        h.model.skip(h.model.visibleGroups(.duplicates)[0])
+        h.model.keepAll(h.model.visibleGroups(.duplicates)[0])
         #expect(h.model.visibleGroups(.duplicates).isEmpty)
         #expect(h.model.message?.contains("⌘Z") == true)
         h.model.undo()
@@ -98,17 +98,21 @@ struct Harness {
         h.model.keepAll(h.model.visibleGroups(.duplicates)[0])
         #expect(h.model.message == "Kept all 2 · ⌘Z undoes")
         h.model.confirm(h.model.visibleGroups(.retakes)[0])
-        #expect(h.model.message == "Marked 4 for deletion · ⌘Z undoes")
+        #expect(h.model.message == "Letting go of 4 photos · ⌘Z undoes")
     }
 
-    @Test func decisionsSurviveARelaunchButSkipDoesNot() async throws {
+    @Test func decisionsSurviveARelaunch() async throws {
         let h = try await Harness()
-        h.model.notRetakes(h.model.visibleGroups(.retakes)[0])
-        h.model.skip(h.model.visibleGroups(.duplicates)[0])
+        h.model.keepAll(h.model.visibleGroups(.retakes)[0])
         let again = await h.relaunch()
         #expect(again.visibleGroups(.retakes).isEmpty)
-        #expect(again.visibleGroups(.duplicates).count == 1)
-        #expect(again.state.decisions.values.contains { $0.source == .notRetakes })
+        #expect(again.visibleGroups(.duplicates).count == 1)  // not answered, so still asked
+    }
+
+    /// "Not retakes" was a button until 0.1.4. Its decisions are in people's files.
+    @Test func decisionsFromTheOldNotRetakesButtonStillCount() throws {
+        let old = Data(#"{"verdict":"keep","source":"not_retakes","at":0}"#.utf8)
+        #expect(try JSONDecoder().decode(Decision.self, from: old).verdict == .keep)
     }
 
     @Test func deleteSendsOneBatchAndThePhotosAreGone() async throws {
@@ -134,7 +138,7 @@ struct Harness {
         #expect(h.model.message == nil)
     }
 
-    @Test func keepInsteadUnmarksOnePhoto() async throws {
+    @Test func keepThisOneTakesAPhotoOutOfReadyToDelete() async throws {
         let h = try await Harness()
         h.model.confirm(h.model.visibleGroups(.retakes)[0])
         h.model.unmark(h.model.marked[0].id)
@@ -151,7 +155,7 @@ struct Harness {
 }
 
 @MainActor @Suite struct MarkAll {
-    /// The illustrated demo: 3 duplicate groups, 4 retake groups.
+    /// The demo library: 3 duplicate groups, 4 retake groups.
     func demo() async throws -> AppModel {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("attic-test-\(UUID().uuidString)")
         let m = AppModel(source: FolderSource(dir: try Demo.make(at: dir)), store: StateStore(url: dir.appendingPathComponent("state.json")),

@@ -12,7 +12,7 @@ public enum Bench {
         defer { try? FileManager.default.removeItem(at: tmp) }
         print("\(n) made-up photos")
 
-        let shot = Demo.sample()
+        let shot = try Demo.sample()
         let looks = 40
         time("look at one photo (Apple Vision, six at a time)", per: looks) {
             let q = OperationQueue(); q.maxConcurrentOperationCount = 6

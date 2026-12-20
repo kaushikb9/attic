@@ -9,7 +9,7 @@ the best shots out of every trip.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/demo/retakes-dark.gif">
-  <img alt="Attic suggesting the best of five tries at a photo, then marking all eleven leftovers at once" src="docs/demo/retakes-light.gif">
+  <img alt="Attic suggesting the best of five tries at a photo, then letting the other eleven go at once" src="docs/demo/retakes-light.gif">
 </picture>
 
 - **Private.** Your photos never leave your Mac. No account, no AI company,
@@ -64,10 +64,10 @@ only new and edited photos are looked at again.
 
 ## What it does
 
-**Retakes.** You took five to get one where everyone's eyes are open. Attic
+**Retakes.** You took five to get one where the dog sat still. Attic
 groups the tries, suggests the one to keep, and says what's wrong with the
-rest. Click a photo to look closer, change anything you like, or mark all the
-leftovers in one go.
+rest. If you agree, press **Looks right**. If not, click a photo to switch it
+between staying and going, or keep them all.
 
 **Duplicates.** The same photo came back from a WhatsApp group, a friend's
 AirDrop and a second import. Attic finds copies even years apart and keeps the
@@ -88,18 +88,19 @@ not show your whole library.
   <img alt="Picking a fourth photo from a beach trip and exporting all four" src="docs/demo/best-of-light.gif">
 </picture>
 
-**One careful delete.** Everything you marked waits in one place. Change your
-mind about any photo, then delete the rest together.
+**One careful delete.** Photos you let go wait in **Ready to delete**. Change
+your mind about any of them, then delete the rest together.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/marked-dark.png">
-  <img alt="Marked for deletion: every marked photo, each with a Keep instead button, and one Delete button" src="docs/screenshots/marked-light.png">
+  <img alt="Ready to delete: every photo you let go, each with a Keep this one button, and one Delete button" src="docs/screenshots/marked-light.png">
 </picture>
 
 Using iCloud Photos? Deleting here deletes on your iPhone and iPad too, since
 it's the same library.
 
-The pictures above are a drawn demo library, with no real photos in it.
+The photos above are the demo library: public-domain pictures from StockSnap,
+with thanks to [the people who took them](Resources/Demo/CREDITS.md).
 
 ## Install
 
@@ -148,4 +149,4 @@ scripts/screenshots.sh   # regenerate every picture on this page
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The demo photos are public domain (CC0).

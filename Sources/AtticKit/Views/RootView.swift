@@ -89,13 +89,13 @@ struct WelcomeView: View {
     }
 }
 
-/// Five tries at one photo, one of them lit: the whole idea in a picture.
+/// Five tries at one photo, one of them framed: the whole idea in a picture.
 struct WelcomeArt: View {
     @State private var shots: [CGImage] = []
 
     var body: some View {
         ArtPile(shots: shots)
-            .task { if shots.isEmpty { shots = await Task.detached { Demo.friends() }.value } }
+            .task { if shots.isEmpty { shots = await Task.detached { Demo.tries() }.value } }
     }
 }
 
@@ -162,7 +162,7 @@ struct Sidebar: View {
     @ViewBuilder var footer: some View {
         VStack(alignment: .leading, spacing: 12) {
             if session.isDemo {
-                Text("These are drawn demo photos. Nothing here is yours.").font(Theme.caption).foregroundStyle(Theme.muted)
+                Text("These are demo photos. Nothing here is yours.").font(Theme.caption).foregroundStyle(Theme.muted)
                 Button("Use my photos") { Task { await session.useMyPhotos() } }.buttonStyle(ActionButton(kind: .accent))
             } else {
                 if model.unavailable > 0 {
@@ -224,7 +224,7 @@ struct MarkedContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 18) {
-                Text("Marked for deletion").font(Theme.title).foregroundStyle(Theme.ink)
+                Text("Ready to delete").font(Theme.title).foregroundStyle(Theme.ink)
                 Spacer()
                 if !model.marked.isEmpty || model.working.contains("delete") {
                     Button(model.working.contains("delete") ? "Deleting…" : "Delete \(model.marked.count.formatted()) from Photos…") {
@@ -236,7 +236,7 @@ struct MarkedContent: View {
             }
             .padding(.top, 16)
             if model.marked.isEmpty {
-                Text("Nothing marked. Mark shots in Duplicates or Retakes, then delete them here in one go.")
+                Text("Nothing here yet. Answer some groups in Duplicates or Retakes, then delete the photos you let go in one go.")
                     .font(Theme.second).foregroundStyle(Theme.muted)
             } else {
                 Text("Photos asks you to confirm. Deleted photos stay in Recently Deleted for 30 days.")
@@ -245,7 +245,7 @@ struct MarkedContent: View {
                     ForEach(model.marked) { p in
                         VStack(alignment: .leading, spacing: 6) {
                             Thumb(id: p.id).clipShape(RoundedRectangle(cornerRadius: Theme.photoRadius, style: .continuous))
-                            Button("Keep instead") { model.unmark(p.id) }
+                            Button("Keep this one") { model.unmark(p.id) }
                                 .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
                         }
                     }

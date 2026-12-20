@@ -5,10 +5,11 @@ import Foundation
 public struct Decision: Codable, Hashable, Sendable {
     public enum Verdict: String, Codable, Sendable {
         case keep
-        /// Marked for deletion. Nothing leaves Photos until "Delete from Photos…".
+        /// Ready to delete. Nothing leaves Photos until "Delete from Photos…".
         case delete
     }
     public enum Source: String, Codable, Sendable {
+        /// `not_retakes` was a button until 0.1.4; it kept all, so it is only read now.
         case confirm, keepAll = "keep_all", notRetakes = "not_retakes", duplicates, imported
     }
     public var verdict: Verdict

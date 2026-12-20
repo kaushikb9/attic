@@ -24,7 +24,7 @@ sidebar section, so more tools can slot in later.
 - **Best of**: events by time, place and activity (beach, mountains, food,
   concert…), with three picks suggested each. Export sends ticked photos to
   `~/Pictures/best-of/`, with a `manifest.json`.
-- **Marked for deletion**: everything you marked, deleted in one batch.
+- **Ready to delete**: the photos you let go, deleted in one batch.
   Photos asks you to confirm, and deleted photos stay in Recently Deleted for
   30 days.
 
@@ -82,14 +82,16 @@ Hard boundaries:
     to PNG.
   - `Attic --make-icon <png>` draws the icon. It's drawn in code, so there's no
     binary asset.
-  - `Attic --make-demo <dir>` writes the illustrated demo library, drawn in
-    code (`DemoArt.swift`): 3 duplicate groups, 4 retake groups with 11 to let
-    go, 3 events. The welcome page's "Try it on demo photos" opens the same
-    one in a temporary folder.
+  - `Attic --make-demo <dir>` writes the demo library: 19 public-domain photos
+    (`Resources/Demo`, credits beside them, copied into the app), with designed
+    analysis: 3 duplicate groups, 4 retake groups with 11 to let go, 3 events.
+    Each retake group is one photo that `Demo.swift` crops, tilts, blurs or
+    darkens. The welcome page's "Try it on demo photos" opens the same one in a
+    temporary folder. New demo photos must be CC0, with no recognisable faces.
 - `scripts/screenshots.sh` regenerates every README picture from it, light and
   dark: stills (`window-check.swift --save`) and GIFs (`scripts/walks.sh --gif`,
   which presses real buttons, draws the pointer on afterwards and writes a GIF
-  of only what changed, under 400 KB each). Needs Screen Recording and
+  of only what changed, about 500 to 600 KB each). Needs Screen Recording and
   Accessibility permission.
 
 Build pieces, all of which work with just the Command Line Tools:
@@ -105,7 +107,7 @@ Build pieces, all of which work with just the Command Line Tools:
 `./check.sh` runs these steps, the independent ones at the same time:
 1. `AtticCoreTests`: grouping, ranking, events, naming and state.
 2. `AtticKitTests`: every flow through `AppModel` on the fixture (confirm,
-   mark all, delete everything in a group, undo, relaunch memory, one-batch
+   all look right, let a whole group go, undo, relaunch memory, one-batch
    delete, cancelling Photos' prompt, welcome before access, the demo never
    touching your library, export keeping GPS but not the camera, re-export,
    rename moving the folder), the contrast of every text colour, plus real
@@ -129,8 +131,8 @@ Build pieces, all of which work with just the Command Line Tools:
    reads the text back, waiting for each expectation rather than sleeping.
    Keyboard shortcuts go through `type:`. It never moves the mouse or takes
    the keyboard. Walks: `welcome`, `first-launch`, `duplicates-by-clicks`,
-   `mark-all`, `look-closer` (the photo viewer and the shortcuts list),
-   `keyboard`, `retakes-marked-delete`, `best-of-export-rename-skip` and
+   `all-look-right`, `look-closer` (the photo viewer and the shortcuts list),
+   `keyboard`, `retakes-delete`, `best-of-export-rename-skip` and
    `menus-and-rescan`. Run one: `scripts/walks.sh keyboard`. Needs
    Accessibility permission for the terminal; without it, it says it was
    skipped.
@@ -157,10 +159,22 @@ Two looks that follow the Mac, chosen by the owner from three directions on
   the one big action.
 - **Daylight** (light): white and sea blue, the keeper framed in blue.
 - Both: equal-size photos, the reason as each group's headline, one accent
-  button per page ("Mark all 11"), keys behind the keyboard button.
+  button per page at most, keys behind the keyboard button.
 
-"Mark all" takes every suggestion in the section as one ⌘Z. It leaves out
-retakes whose dates disagree, which look alike but may be two occasions.
+## Reviewing: one answer per group
+
+Chosen by the owner on 2026-12-20, because keeping and deleting could each be
+said in three places.
+- The photos are the control. Framed with a tick stays, faded goes, and a click
+  switches it. The caption says only why a photo is weaker.
+- Each group has "Looks right" and "Keep all", nothing else. There is no Skip
+  (scroll past it) and no "Not retakes" (it did what "Keep all" does).
+- Photos you let go wait in "Ready to delete". "Delete" appears only there,
+  because only there does it delete. Elsewhere the words are "keep" and
+  "let go".
+- "All look right" takes every suggestion in the section as one ⌘Z. It leaves
+  out retakes whose dates disagree, which look alike but may be two occasions,
+  and then says how many it takes.
 
 ## How it decides
 
@@ -181,7 +195,7 @@ live in `Grouping.Tuning`, with notes.
   - Activity: the Vision label group shown in at least 30% of the event.
 - **Memory**: decisions are per photo in `state.json`. A group whose photos
   were all decided isn't shown again. When a new shot joins, the old ones show
-  as "kept before". Skip is for this session only.
+  as "kept before". A group you haven't answered is asked again.
 
 ## Measured (2026-12-20, Apple M4)
 
@@ -250,7 +264,7 @@ Measured or confirmed, deliberately not fixed yet:
   preview is on the Mac. That was 114 of 793 photos on the first real library.
   Fall back to `.fastFormat`, still without network.
 - **Views must read observed state.** `StateStore` is a plain class. Views that
-  read it directly never redrew (the Marked page said "Nothing marked" while
+  read it directly never redrew (the Marked page, now Ready to delete, said "Nothing marked" while
   the sidebar said 5). AppModel keeps an observed copy, and every write goes
   through `save`.
 - **A banner with `fixedSize(vertical:)` next to a `Spacer` blanked the whole

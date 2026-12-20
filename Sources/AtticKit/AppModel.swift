@@ -16,7 +16,7 @@ public final class AppModel {
             case .duplicates: "Duplicates"
             case .retakes: "Retakes"
             case .bestOf: "Best of"
-            case .marked: "Marked for deletion"
+            case .marked: "Ready to delete"
             }
         }
     }
@@ -35,14 +35,11 @@ public final class AppModel {
     /// One line for the person using it: what happened, or what went wrong and how to fix it.
     public var message: String?
     public private(set) var working: Set<String> = []
-    public private(set) var skippedGroups: Set<String> = []
 
     private var keepEdits: [String: Set<String>] = [:]
     private var pickEdits: [String: Set<String>] = [:]
-    /// Every action on a group is one ⌘Z: decisions restore what was there,
-    /// a skip brings the group back.
-    private enum Undo { case decisions([String: Decision?]), skip(String) }
-    private var undoStack: [Undo] = []
+    /// Every action is one ⌘Z, which restores what was decided before it.
+    private var undoStack: [[String: Decision?]] = []
 
     public let source: PhotoSource
     public let store: StateStore
@@ -63,7 +60,7 @@ public final class AppModel {
     }
 
     /// An observed copy of `store.state`. StateStore is a plain class, so views
-    /// reading it directly never redrew (the Marked page said "Nothing marked"
+    /// reading it directly never redrew (the Ready to delete page said it was empty
     /// while the sidebar said 5). Every write goes through `save`.
     public private(set) var state = AtticState()
 
@@ -122,7 +119,7 @@ public final class AppModel {
     // MARK: groups
 
     public func visibleGroups(_ kind: PhotoGroup.Kind) -> [PhotoGroup] {
-        (kind == .duplicates ? grouping.duplicates : grouping.retakes).filter { !skippedGroups.contains($0.id) }
+        kind == .duplicates ? grouping.duplicates : grouping.retakes
     }
 
     public func keepSet(_ g: PhotoGroup) -> Set<String> { keepEdits[g.id] ?? suggestedKeep(g) }
@@ -138,17 +135,17 @@ public final class AppModel {
         keepEdits[g.id] = s
     }
 
-    /// Keeps what is ticked and marks the rest for deletion. Nothing leaves
-    /// Photos until "Delete from Photos…".
+    /// "Looks right": keeps what is framed, and the rest waits in Ready to
+    /// delete. Nothing leaves Photos until "Delete from Photos…".
     public func confirm(_ g: PhotoGroup) {
         let keep = keepSet(g)
         let n = g.photos.count - keep.count
         record(g.photos.map { ($0.id, keep.contains($0.id) ? .keep : .delete) },
                g.kind == .duplicates ? .duplicates : .confirm,
-               done: n > 0 ? "Marked \(n) for deletion" : "Kept all \(g.photos.count)")
+               done: n > 0 ? "Letting go of \(plural(n, "photo"))" : "Kept all \(g.photos.count)")
     }
 
-    /// Groups "Mark all" acts on: the ones with something to delete, except
+    /// Groups "All look right" acts on: the ones with something to delete, except
     /// retakes whose dates disagree. Those look alike but may be two
     /// occasions, so they wait for you.
     public func clear(_ kind: PhotoGroup.Kind) -> [PhotoGroup] {
@@ -158,7 +155,7 @@ public final class AppModel {
     }
 
     /// Takes every clear suggestion at once. One ⌘Z brings them all back, and
-    /// nothing leaves Photos until you delete what's marked.
+    /// nothing leaves Photos until you press Delete in Ready to delete.
     public func confirmAll(_ kind: PhotoGroup.Kind) {
         let groups = clear(kind)
         guard !groups.isEmpty else { return }
@@ -167,23 +164,11 @@ public final class AppModel {
             return g.photos.map { ($0.id, keep.contains($0.id) ? Decision.Verdict.keep : .delete) }
         }
         record(items, kind == .duplicates ? .duplicates : .confirm,
-               done: "Marked \(items.filter { $0.1 == .delete }.count) from \(plural(groups.count, "group"))")
+               done: "Letting go of \(plural(items.filter { $0.1 == .delete }.count, "photo")) from \(plural(groups.count, "group"))")
     }
 
     public func keepAll(_ g: PhotoGroup) {
         record(g.photos.map { ($0.id, .keep) }, .keepAll, done: "Kept all \(g.photos.count)")
-    }
-
-    /// Keeps all, and records that the grouping was wrong (tuning data).
-    public func notRetakes(_ g: PhotoGroup) {
-        record(g.photos.map { ($0.id, .keep) }, .notRetakes, done: "Kept all \(g.photos.count), not retakes")
-    }
-
-    /// Ask again next launch.
-    public func skip(_ g: PhotoGroup) {
-        skippedGroups.insert(g.id)
-        undoStack.append(.skip(g.id))
-        message = "Skipped until next launch · ⌘Z undoes"
     }
 
     /// `done` is the one line saying what happened. A group leaving the view
@@ -193,7 +178,7 @@ public final class AppModel {
         for (id, _) in items { before[id] = state.decisions[id] }
         do {
             try save { s in for (id, v) in items { s.decisions[id] = Decision(v, source) } }
-            undoStack.append(.decisions(before))
+            undoStack.append(before)
             message = "\(done) · ⌘Z undoes"
         } catch {
             message = "Not saved: \(error.localizedDescription). Check that this Mac has free space, then try again."
@@ -213,11 +198,8 @@ public final class AppModel {
     public var canUndo: Bool { !undoStack.isEmpty }
 
     public func undo() {
-        guard let last = undoStack.popLast() else { return }
-        switch last {
-        case let .decisions(before): try? save { s in for (id, d) in before { s.decisions[id] = d } }
-        case let .skip(id): skippedGroups.remove(id)
-        }
+        guard let before = undoStack.popLast() else { return }
+        try? save { s in for (id, d) in before { s.decisions[id] = d } }
         message = nil
         rebuild()
         writeSummary()

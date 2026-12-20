@@ -49,6 +49,7 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Attic.icns"
 
+cp -R Resources/Demo "$APP/Contents/Resources/Demo"
 SANDBOX=""
 if [ "$CONFIG" = release ] || [ -n "$CHECK" ]; then SANDBOX="--entitlements scripts/Attic.entitlements"; fi
 # Versions up to 0.1.4 had no sandbox; this moves their decisions in on first launch.

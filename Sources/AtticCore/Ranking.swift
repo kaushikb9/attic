@@ -43,7 +43,7 @@ public enum Ranking {
             case .faces: "unclear faces"
             case .aesthetic: "weaker framing"
             case .sharpness: "blurrier"
-            case .exposure: "blown or crushed exposure"
+            case .exposure: "poor light"
             }
         }
     }

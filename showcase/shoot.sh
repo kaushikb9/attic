@@ -1,6 +1,6 @@
 #!/bin/sh
 # Regenerate showcase/light.png and dark.png (1280×800, the window's content,
-# no shadow) from the illustrated demo library. No real photos are involved.
+# no shadow) from the demo library: public-domain photos, none of the owner's.
 # Needs Screen Recording for the terminal; the window opens in the background.
 set -e
 cd "$(dirname "$0")/.."

@@ -68,7 +68,7 @@ public enum Icon {
     public static func social(to url: URL) throws {
         var out: NSImage?
         NSAppearance(named: .darkAqua)!.performAsCurrentDrawingAppearance {
-            let r = ImageRenderer(content: SocialCard(shots: Demo.friends())); r.scale = 1
+            let r = ImageRenderer(content: SocialCard(shots: Demo.tries())); r.scale = 1
             out = r.nsImage
         }
         guard let tiff = out?.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {

@@ -2,7 +2,7 @@ import AtticCore
 import Foundation
 import Observation
 
-/// What the window is showing: your library, or the illustrated demo photos.
+/// What the window is showing: your library, or the demo photos.
 @MainActor @Observable
 public final class Session {
     public private(set) var model: AppModel
@@ -36,7 +36,7 @@ public final class Session {
             m.section = .retakes  // the one that shows best what Attic does
             show(m, demo: true)
         } catch {
-            model.message = "Could not draw the demo photos: \(error.localizedDescription)"
+            model.message = "Could not open the demo photos: \(error.localizedDescription)"
         }
     }
 

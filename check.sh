@@ -1,6 +1,6 @@
 #!/bin/sh
-# Verify Attic: tests, then the built app on synthetic and drawn libraries.
-# No Photos access and no real photos. Independent parts run at the same time.
+# Verify Attic: tests, then the built app on synthetic and demo libraries.
+# No Photos access, and none of your photos. Independent parts run at the same time.
 cd "$(dirname "$0")"
 T=$(mktemp -d)
 run() { name=$1; shift; { "$@" > "$T/$name.log" 2>&1; echo $? > "$T/$name.code"; } & }
