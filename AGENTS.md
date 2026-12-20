@@ -209,7 +209,8 @@ live in `Grouping.Tuning`, with notes.
 - Vision: 9 to 12 ms per photo, six at once. Only new or edited photos are
   looked at again.
 - A real first scan (0.1.4, counts only): 1,472 photos looked at and 3 with no
-  preview, 11.3 s including launch.
+  preview, 11.3 s including launch. The 0.2.0 code on the same library: about
+  14 s. Public copy says "about 15 seconds".
 
 ## Known gaps
 

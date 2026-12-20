@@ -2,7 +2,7 @@
 
 **Clean up your photos without uploading them.** A free Mac app for your Apple
 Photos library. It finds duplicates, picks the best of your retakes, and pulls
-the best shots out of every trip.
+the best shots out of every event.
 
 **[Download Attic for Mac](../../releases/latest/download/Attic.dmg)**
 · macOS 15+ · Apple Silicon · free and open source
@@ -14,8 +14,8 @@ the best shots out of every trip.
 
 - **Private.** Your photos never leave your Mac. No account, no AI company,
   and macOS itself stops Attic from reaching the internet.
-- **Fast.** About 1,500 real photos, ready to review 11 seconds after opening
-  the app (M4).
+- **Fast.** About 1,500 real photos, ready to review about 15 seconds after
+  opening the app (M4).
 - **Careful.** It suggests and you decide. Nothing is deleted until you say so,
   Photos asks once more, and deleted photos can be restored for 30 days.
 
@@ -78,14 +78,14 @@ full-size original.
   <img alt="Duplicates: each full-size original is framed to keep, its small re-saved copy is faded" src="docs/screenshots/duplicates-light.png">
 </picture>
 
-**Best of.** Attic splits your library into events, such as a beach week or a
-city evening, and suggests three photos from each. The ones you tick go to one
-folder, ready for a photo book, the family group, or an assistant you'd rather
+**Best of.** Attic splits your library into events, such as a birthday, a
+concert or a week at the beach, and suggests three photos from each. The ones
+you tick go to one folder, ready for a photo book, the family group, or an assistant you'd rather
 not show your whole library.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/demo/best-of-dark.gif">
-  <img alt="Picking a fourth photo from a beach trip and exporting all four" src="docs/demo/best-of-light.gif">
+  <img alt="Picking a fourth photo from three days at the beach and exporting all four" src="docs/demo/best-of-light.gif">
 </picture>
 
 **One careful delete.** Photos you let go wait in **Ready to delete**, each
